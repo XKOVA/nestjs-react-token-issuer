@@ -1,0 +1,182 @@
+.holder-shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100vh;
+}
+.holder-shell aside {
+  gap: 16px;
+  align-self: stretch;
+}
+.holder-shell main {
+  width: min(100%, 1100px);
+  padding: 34px 44px 80px;
+}
+.holder-shell header {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.holder-shell header button {
+  flex-shrink: 0;
+}
+.holder-shell h1 {
+  margin-top: 0;
+}
+.holder-shell h2,
+.holder-shell h3 {
+  color: #20342d;
+}
+.holder-shell .panel {
+  margin: 24px 0;
+  padding: 24px;
+  border: 1px solid #cbd7cc;
+  background: #fff;
+  border-radius: 14px;
+}
+.holder-shell .panel > button + button {
+  margin-left: 12px;
+}
+.holder-shell dl,
+.information-dialog dl {
+  display: grid;
+  grid-template-columns: 155px minmax(0, 1fr);
+  gap: 10px 20px;
+}
+.holder-shell dt,
+.information-dialog dt {
+  font-weight: 650;
+}
+.holder-shell dd,
+.information-dialog dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.holder-shell code,
+.information-dialog code {
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+.holder-fields {
+  display: grid;
+  gap: 20px;
+}
+.holder-fields label {
+  display: grid;
+  gap: 7px;
+  font-weight: 650;
+}
+.holder-fields input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #748878;
+  border-radius: 7px;
+  background: #fff;
+  color: #20342d;
+}
+.holder-fields input:disabled {
+  background: #edf1ec;
+  color: #405244;
+}
+.holder-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 30px;
+  padding: 18px 24px;
+  border: 1px solid #cbd7cc;
+  border-radius: 10px;
+  background: #e7eee7;
+  color: #294434;
+  list-style-position: inside;
+  font-size: 0.88rem;
+}
+.holder-review {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid #cbd7cc;
+}
+.holder-continuation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid #cbd7cc;
+}
+.holder-continuation button {
+  flex-shrink: 0;
+}
+.holder-concepts summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #d3ded7;
+}
+.holder-shell aside .demo-tour-controls p {
+  color: #294434;
+}
+.holder-shell aside .demo-tour-controls {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 16px;
+  gap: 12px;
+  margin: 16px 0;
+}
+.holder-shell aside .demo-tour-controls .actions {
+  width: 100%;
+}
+.holder-shell aside .demo-tour-controls button {
+  width: 100%;
+}
+.holder-concepts p,
+.holder-concepts li {
+  color: #d3ded7;
+  font-size: 0.9rem;
+}
+.information-dialog pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  max-width: 100%;
+}
+@media (max-width: 820px) {
+  .holder-shell {
+    grid-template-columns: 1fr;
+  }
+  .holder-shell aside {
+    padding: 20px 24px;
+  }
+  .holder-shell main {
+    padding: 24px 18px 60px;
+  }
+  .holder-continuation {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .holder-shell dl,
+  .information-dialog dl {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .holder-shell dd,
+  .information-dialog dd {
+    margin-bottom: 10px;
+  }
+  .holder-shell header {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holder-shell *,
+  .holder-shell *::before,
+  .holder-shell *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
