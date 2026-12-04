@@ -7,6 +7,8 @@
 - Remove built-in API hosts other than the public sandbox. The API allowlist names only `https://sandbox-api.xkova.com`; `XKOVA_ALLOWED_API_ORIGINS` adds exact origins for another XKOVA installation, and `XKOVA_SIGNING_ORIGIN` (default `https://sign.xkova.com`) sets the hosted signing page, returned to the browser by the runtime endpoint.
 - Replace internal planning records with public contributor documentation.
 - Override `ws` to `8.23.0` (GHSA-37g9-w4hg-h9qr, reached through `viem`); `npm audit` reports 0 vulnerabilities. `viem` is unchanged.
+- Update dependencies to the latest release in their current major version, including NestJS 12.6.3, Vite 8.4.1, Playwright 1.65.2, openid-client 6.9.1 and jose 6.2.19. TypeScript stays on 5.9.3 and Node.js types on 22.x.
+- Update the CI actions to `actions/checkout` 7.0.1 and `actions/setup-node` 7.1.0, pinned by commit.
 - Pin public server SDK alpha.19. The staff app requires the Control Safe owners to sign the access-registry attachment (`set_policy`) before mint is offered, shows `tokenization_safe_nonce_blocked` as a named blocked state without retrying, and explains `tokenization_symbol_reserved` on deploy. Holder and staff sessions use the SDK refresh ceiling, session checks outside the store lock and the terminal-session check. Holder transfers use the selected chain's wallet readiness. Em dashes were removed from UI strings and docs.
 - Pin public server SDK alpha.8 and add a staff app composition with verified subject and registration binding, encrypted stores, explicit resource reads and PostgreSQL recovery tests.
 - Keep complete OIDC callbacks, including RFC 9207 issuer and state validation; keep only verified standard assurance claims.
