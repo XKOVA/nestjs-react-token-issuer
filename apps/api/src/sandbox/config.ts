@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
+import { providerIdSchema } from '@starter/contracts';
 import { loadXKOVAInstallation } from '../config/xkova-origins.js';
 
 const https = z.url().refine((v) => new URL(v).protocol === 'https:');
 const schema = z
   .object({
-    provider: z.enum(['auth0', 'cognito']),
+    /** `auth0`, `cognito`, or `oidc` for any other OpenID Connect provider. */
+    provider: providerIdSchema,
     issuer: https,
     clientId: z.string().min(1),
     clientSecret: z.string().min(1),

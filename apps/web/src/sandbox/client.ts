@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   exactHttpsOrigin,
   ledgerWorkView,
+  providerIdSchema,
   sandboxApiOrigin,
 } from '@starter/contracts';
 
@@ -29,7 +30,7 @@ export const runtimeSchema = z
     identity: z.literal('workforce'),
     tenantId: z.uuid(),
     workspaceId: z.uuid(),
-    provider: z.enum(['auth0', 'cognito']),
+    provider: providerIdSchema,
     apiOrigin: sandboxApiOrigin,
     signingOrigin: exactHttpsOrigin,
     liveQualification: z.literal('unverified'),

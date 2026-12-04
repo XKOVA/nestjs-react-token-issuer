@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { exactHttpsOrigin, sandboxApiOrigin } from './origins.js';
+import { providerIdSchema } from './providers.js';
 
 const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/);
 const uint = z
@@ -62,7 +63,7 @@ export const holderSession = z.discriminatedUnion('signedIn', [
   z
     .object({
       signedIn: z.literal(true),
-      provider: z.enum(['auth0', 'cognito']),
+      provider: providerIdSchema,
       accountHolderId: z.string().min(1).max(128),
       expiresAt: z.string().datetime(),
       csrf: z.string().min(20).max(512),
@@ -168,10 +169,7 @@ export const holderRuntime = z
     signingOrigin: exactHttpsOrigin,
     tenantId: z.uuid(),
     workspaceId: z.uuid(),
-    providers: z
-      .array(z.enum(['auth0', 'cognito']))
-      .min(1)
-      .max(2),
+    providers: z.array(providerIdSchema).min(1).max(3),
     chainRef: z.literal('eip155:43113'),
     liveQualification: z.literal('unverified'),
   })

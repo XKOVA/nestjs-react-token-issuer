@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   ledgerSetup,
   type LedgerCommand,
+  type ProviderId,
   signingReview,
   type SigningReview,
 } from '@starter/contracts';
@@ -34,6 +35,14 @@ import {
   isSessionEnded,
   isTransientReadFailure,
 } from './recovery.js';
+
+/** Header and sign-in button label for the staff provider. Rename `oidc` to your provider's name if you use that ID. */
+const providerName = (provider: ProviderId) =>
+  provider === 'auth0'
+    ? 'Auth0'
+    : provider === 'cognito'
+      ? 'Cognito'
+      : 'Single Sign-On';
 
 /** Real sandbox staff journey. Every mutation is explicit; safe server state alone advances the guide. */
 export function WorkforceApp() {
@@ -1038,11 +1047,7 @@ export function WorkforceApp() {
         <a href="/">XKOVA</a>
         <span className="workforce-badge">Sandbox · Unverified Journey</span>
         <span>
-          {runtime?.provider === 'auth0'
-            ? 'Auth0'
-            : runtime?.provider === 'cognito'
-              ? 'Cognito'
-              : 'Provider Setup'}
+          {runtime ? providerName(runtime.provider) : 'Provider Setup'}
         </span>
         {session && (
           <button
@@ -1085,8 +1090,7 @@ export function WorkforceApp() {
                   )
                 }
               >
-                Continue With{' '}
-                {runtime?.provider === 'cognito' ? 'Cognito' : 'Auth0'}
+                Continue With {providerName(runtime?.provider ?? 'auth0')}
               </button>
               {new URLSearchParams(location.search).get('login') ===
                 'recoverable' && (

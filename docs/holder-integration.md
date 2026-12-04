@@ -58,7 +58,7 @@ Sources:
 
 You need your own Member Authentication applications, a relay key, a deployed token with its forwarder, and test balances. The app performs no registration, role assignment, resource allocation, funding or cleanup.
 
-1. For each provider, create a confidential client with callback `https://localhost:5646/api/auth/auth0/callback` or `https://localhost:5646/api/auth/cognito/callback`. See the [Auth0](providers/auth0.md), [Cognito](providers/cognito.md) and [other OIDC](providers/oidc.md) guides.
+1. For each provider, create a confidential client with callback `https://localhost:5646/api/auth/auth0/callback`, `https://localhost:5646/api/auth/cognito/callback` or, for any other OIDC provider, `https://localhost:5646/api/auth/oidc/callback`. See the [Auth0](providers/auth0.md), [Cognito](providers/cognito.md) and [other OIDC](providers/oidc.md) guides.
 2. In the XKOVA Console, create a Member Authentication application for each client with the values listed in [Sign-In and Sessions](#sign-in-and-sessions).
 3. Write the private configuration file. Keep real files in the ignored `.local/` folder, with directories at mode 0700 and files at 0600. Replace every placeholder in this example:
 
@@ -91,30 +91,30 @@ You need your own Member Authentication applications, a relay key, a deployed to
 }
 ```
 
-4. Add a second entry with `"id": "cognito"` for a separately registered Cognito application if you use both. Keep the entries separate; one provider's identity never stands in for the other.
+4. Add an entry with `"id": "cognito"` for a separately registered Cognito application, or `"id": "oidc"` for any other OIDC provider. The file holds one to three entries, one per provider ID. Keep the entries separate; one provider's identity never stands in for another.
 5. Set the variables in [Configuration Fields](#configuration-fields), then run `DATABASE_URL="$HOLDER_DATABASE_URL" npm run db:migrate`, `npm run build` and `npm run start:holder`. You can also start `apps/api/dist/holder/main.js` with Node's `--env-file` option and a private file.
 
 The app listens on `127.0.0.1:5646` only and fails if the port is in use. It does not use `VITE_*` variables.
 
 ## Configuration Fields
 
-| Value                                                             | Source and validation                                                                                                        | Classification                 |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `HOLDER_CONFIG_FILE`                                              | Private file above; extra fields are rejected                                                                                | Private path                   |
-| `HOLDER_DATABASE_URL`                                             | Your PostgreSQL with `migrations/001-foundation.sql` applied                                                                 | Secret                         |
-| `HOLDER_RECORD_ENCRYPTION_KEY`                                    | 32 random bytes as 64 lowercase hex characters, shared only by cooperating holder servers                                    | Secret                         |
-| `HOLDER_CSRF_SECRET`                                              | Separate 32 random bytes as 64 lowercase hex characters                                                                      | Secret                         |
-| `HOLDER_API_URL`                                                  | `https://sandbox-api.xkova.com`, or an origin listed in `XKOVA_ALLOWED_API_ORIGINS`; no `/v1` suffix                         | Public                         |
-| `XKOVA_ALLOWED_API_ORIGINS`                                       | Optional; exact `https://` origins of another XKOVA installation from your XKOVA contact ([configuration](configuration.md)) | Public                         |
-| `XKOVA_SIGNING_ORIGIN`                                            | Optional; hosted signing origin, default `https://sign.xkova.com`; returned by `/api/runtime`                                | Public                         |
-| `HOLDER_ORIGIN`                                                   | `https://localhost:5646`                                                                                                     | Public                         |
-| `APP_MODE`                                                        | `sandbox`                                                                                                                    | Public                         |
-| `HOLDER_TLS_KEY_FILE`, `HOLDER_TLS_CERT_FILE`                     | Local TLS files trusted for localhost by your development setup                                                              | Secret key, public certificate |
-| `tenantId`, `workspaceId`, `tokenId`, `chainId`                   | Your allocated resources; opaque IDs are kept as given                                                                       | Public                         |
-| `tokenAddress`, forwarder address, name and version               | Token deployment and its EIP-712 domain                                                                                      | Public                         |
-| Provider `id`                                                     | `auth0` or `cognito`; labels the sign-in button and selects the callback path ([other OIDC](providers/oidc.md))              | Public                         |
-| Provider issuer, client ID, JWKS, application, namespace, version | The Member Authentication application; checked at startup                                                                    | Public                         |
-| Provider `apiKey`, `clientSecret`; `relayApiKey`                  | Separate credentials with narrow grants; server only                                                                         | Secret                         |
+| Value                                                             | Source and validation                                                                                                                             | Classification                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `HOLDER_CONFIG_FILE`                                              | Private file above; extra fields are rejected                                                                                                     | Private path                   |
+| `HOLDER_DATABASE_URL`                                             | Your PostgreSQL with `migrations/001-foundation.sql` applied                                                                                      | Secret                         |
+| `HOLDER_RECORD_ENCRYPTION_KEY`                                    | 32 random bytes as 64 lowercase hex characters, shared only by cooperating holder servers                                                         | Secret                         |
+| `HOLDER_CSRF_SECRET`                                              | Separate 32 random bytes as 64 lowercase hex characters                                                                                           | Secret                         |
+| `HOLDER_API_URL`                                                  | `https://sandbox-api.xkova.com`, or an origin listed in `XKOVA_ALLOWED_API_ORIGINS`; no `/v1` suffix                                              | Public                         |
+| `XKOVA_ALLOWED_API_ORIGINS`                                       | Optional; exact `https://` origins of another XKOVA installation from your XKOVA contact ([configuration](configuration.md))                      | Public                         |
+| `XKOVA_SIGNING_ORIGIN`                                            | Optional; hosted signing origin, default `https://sign.xkova.com`; returned by `/api/runtime`                                                     | Public                         |
+| `HOLDER_ORIGIN`                                                   | `https://localhost:5646`                                                                                                                          | Public                         |
+| `APP_MODE`                                                        | `sandbox`                                                                                                                                         | Public                         |
+| `HOLDER_TLS_KEY_FILE`, `HOLDER_TLS_CERT_FILE`                     | Local TLS files trusted for localhost by your development setup                                                                                   | Secret key, public certificate |
+| `tenantId`, `workspaceId`, `tokenId`, `chainId`                   | Your allocated resources; opaque IDs are kept as given                                                                                            | Public                         |
+| `tokenAddress`, forwarder address, name and version               | Token deployment and its EIP-712 domain                                                                                                           | Public                         |
+| Provider `id`                                                     | `auth0`, `cognito` or `oidc` (any other OIDC provider); labels the sign-in button and selects the callback path ([other OIDC](providers/oidc.md)) | Public                         |
+| Provider issuer, client ID, JWKS, application, namespace, version | The Member Authentication application; checked at startup                                                                                         | Public                         |
+| Provider `apiKey`, `clientSecret`; `relayApiKey`                  | Separate credentials with narrow grants; server only                                                                                              | Secret                         |
 
 ## Code and Routes
 

@@ -1,12 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
+import { providerIdSchema } from '@starter/contracts';
 import { loadXKOVAInstallation } from '../config/xkova-origins.js';
 
 const https = z.url().refine((value) => new URL(value).protocol === 'https:');
 const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/);
 const provider = z
   .object({
-    id: z.enum(['auth0', 'cognito']),
+    /** `auth0`, `cognito`, or `oidc` for any other OpenID Connect provider; one record per ID. */
+    id: providerIdSchema,
     issuer: https,
     providerNamespace: z.string().min(1).max(512),
     clientId: z.string().min(1),
@@ -31,7 +33,7 @@ export const holderSelection = z
     forwarderAddress: address,
     forwarderName: z.string().min(1).max(128),
     forwarderVersion: z.string().min(1).max(32),
-    providers: z.array(provider).min(1).max(2),
+    providers: z.array(provider).min(1).max(3),
   })
   .strict()
   .superRefine((value, context) => {

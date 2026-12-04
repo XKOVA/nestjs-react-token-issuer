@@ -63,19 +63,19 @@ The app listens on `127.0.0.1` and fails if the port is in use. Use a different 
 
 ## Registration File Fields
 
-| Field                                                           | Source and use                                                                                                                               |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `provider`                                                      | `auth0` or `cognito`; a label for the sign-in button. Other OIDC providers use one of these labels ([other OIDC](providers/oidc.md))         |
-| `issuer`, `clientId`, `jwksUri`                                 | Exact provider values, including any issuer trailing slash                                                                                   |
-| `clientSecret`                                                  | Provider client secret; server only                                                                                                          |
-| `apiKey`                                                        | Dedicated sandbox API key beginning `xkv_test_`; secret                                                                                      |
-| `workforceKey`                                                  | Registered `xkova_wf_` selector; identifies the application, grants no human authority                                                       |
-| `applicationId`, `tenantId`, `workspaceId`, `providerNamespace` | Exact values from the registration; never chosen in the browser or inferred from email                                                       |
-| `allowedChainRefs`                                              | Allowed decimal EVM test-chain references, such as `43113`; XKOVA must also report `is_testnet`                                              |
-| `issuerAdminSafeAddress`                                        | The existing admin Safe on the same chain; must match the returned signing domain                                                            |
-| `creationChains` (optional)                                     | Fuji chain UUID, reference `43113` and name from your setup. Empty or absent disables creation ([resource requests](request-receipts.md))    |
-| `actionPolicy` (optional)                                       | `requiredAcrValues`, `requiredAmrValues`, `maxAuthAgeSeconds` (1 to 300) and a `qualificationReference` label; at least one ACR or AMR value |
-| `webhook` (optional)                                            | Webhook secret and read-only observer key ([workforce webhooks](workforce-webhooks.md))                                                      |
+| Field                                                           | Source and use                                                                                                                                             |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provider`                                                      | `auth0`, `cognito` or `oidc` (any other OIDC provider); a label for the sign-in button. The callback paths do not change ([other OIDC](providers/oidc.md)) |
+| `issuer`, `clientId`, `jwksUri`                                 | Exact provider values, including any issuer trailing slash                                                                                                 |
+| `clientSecret`                                                  | Provider client secret; server only                                                                                                                        |
+| `apiKey`                                                        | Dedicated sandbox API key beginning `xkv_test_`; secret                                                                                                    |
+| `workforceKey`                                                  | Registered `xkova_wf_` selector; identifies the application, grants no human authority                                                                     |
+| `applicationId`, `tenantId`, `workspaceId`, `providerNamespace` | Exact values from the registration; never chosen in the browser or inferred from email                                                                     |
+| `allowedChainRefs`                                              | Allowed decimal EVM test-chain references, such as `43113`; XKOVA must also report `is_testnet`                                                            |
+| `issuerAdminSafeAddress`                                        | The existing admin Safe on the same chain; must match the returned signing domain                                                                          |
+| `creationChains` (optional)                                     | Fuji chain UUID, reference `43113` and name from your setup. Empty or absent disables creation ([resource requests](request-receipts.md))                  |
+| `actionPolicy` (optional)                                       | `requiredAcrValues`, `requiredAmrValues`, `maxAuthAgeSeconds` (1 to 300) and a `qualificationReference` label; at least one ACR or AMR value               |
+| `webhook` (optional)                                            | Webhook secret and read-only observer key ([workforce webhooks](workforce-webhooks.md))                                                                    |
 
 Public resource descriptors must match the configured chain reference exactly; the app does not normalize prefixes.
 

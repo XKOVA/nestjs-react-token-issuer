@@ -6,10 +6,12 @@ import {
   type FormEvent,
 } from 'react';
 import { z } from 'zod';
-import type {
-  HolderSession,
-  HolderTransfer,
-  HolderWorkspace,
+import {
+  providerIdSchema,
+  type HolderSession,
+  type HolderTransfer,
+  type HolderWorkspace,
+  type ProviderId,
 } from '@starter/contracts';
 import {
   InformationDialog,
@@ -27,12 +29,19 @@ import { holderTour } from './tour.js';
 import { watchReadiness } from './readiness.js';
 
 const nothing = z.null();
+/** Sign-in button and session label for a provider ID. Rename `oidc` to your provider's name if you use that ID. */
+const providerName = (provider: ProviderId) =>
+  provider === 'auth0'
+    ? 'Auth0'
+    : provider === 'cognito'
+      ? 'Cognito'
+      : 'Single Sign-On';
 /** Real member holder workspace, isolated from fixture role switching and issuer workforce signing. */
 export function HolderApp() {
   const [session, setSession] = useState<HolderSession>({ signedIn: false }),
     [workspace, setWorkspace] = useState<HolderWorkspace | null>(null),
     [work, setWork] = useState<HolderTransfer | null>(null);
-  const [providers, setProviders] = useState<('auth0' | 'cognito')[]>([]),
+  const [providers, setProviders] = useState<ProviderId[]>([]),
     [busy, setBusy] = useState(false),
     [ready, setReady] = useState(false),
     [recipient, setRecipient] = useState(''),
@@ -515,6 +524,9 @@ export function HolderApp() {
               : 'Recover the Same Build'
             : 'Read Existing Operation';
   const loginQuery = new URLSearchParams(location.search);
+  const recoverProvider = providerIdSchema.safeParse(
+    loginQuery.get('provider'),
+  ).data;
   return (
     <>
       <div
@@ -605,19 +617,16 @@ export function HolderApp() {
                   disabled={busy || !ready}
                   onClick={() => void login(provider)}
                 >
-                  Continue With {provider === 'auth0' ? 'Auth0' : 'Cognito'}
+                  Continue With {providerName(provider)}
                 </button>
               ))}
               {loginQuery.get('login') === 'recoverable' &&
-                providers.includes(
-                  loginQuery.get('provider') as 'auth0' | 'cognito',
-                ) && (
+                recoverProvider &&
+                providers.includes(recoverProvider) && (
                   <button
                     className="quiet"
                     disabled={busy}
-                    onClick={() =>
-                      void login(loginQuery.get('provider')!, true)
-                    }
+                    onClick={() => void login(recoverProvider, true)}
                   >
                     Recover Saved Sign In
                   </button>
@@ -634,7 +643,7 @@ export function HolderApp() {
                 <h2>Current Member And Token</h2>
                 <dl>
                   <dt>Provider</dt>
-                  <dd>{session.provider === 'auth0' ? 'Auth0' : 'Cognito'}</dd>
+                  <dd>{providerName(session.provider)}</dd>
                   <dt>Member</dt>
                   <dd>
                     <code>{session.accountHolderId}</code>

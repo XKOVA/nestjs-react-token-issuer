@@ -26,8 +26,9 @@ import { RecordCipher } from '../persistence/cipher.js';
 import { createHolderStores } from './stores.js';
 import { HolderSessionEndedError } from './errors.js';
 import type { HolderProvider, HolderSettings } from './config.js';
+import type { ProviderId } from '@starter/contracts';
 
-type ApplicationData = { provider: 'auth0' | 'cognito' };
+type ApplicationData = { provider: ProviderId };
 type CallbackRecord = {
   callbackUrl?: string;
   nonce: string;

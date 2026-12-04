@@ -18,7 +18,7 @@ Status: Preview release. Production use is not supported.
 
 This starter is an XKOVA integration behind your own identity provider: Auth0, Amazon Cognito or any other OIDC provider.
 
-Status: Tested with Auth0 and Amazon Cognito against an XKOVA sandbox environment on Avalanche Fuji. Other OIDC providers are supported by the code but not tested.
+Status: Tested with Auth0 and Amazon Cognito against an XKOVA sandbox environment on Avalanche Fuji. Other OIDC providers use the `oidc` provider ID, which is covered by automated tests with a simulated provider only. Okta, Microsoft Entra ID and other real providers are not tested.
 
 ### How Sign-On Works
 
@@ -50,17 +50,19 @@ Staff also complete a fresh sign-in with the provider before each action that ne
 
 Create one confidential web application per app and provider.
 
-| Setting                       | Staff app                                                | Holder app                                                                                             |
-| ----------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Application type              | Confidential web application with a client secret        | Confidential web application with a client secret                                                      |
-| Grant                         | Authorization code with S256 PKCE                        | Authorization code with S256 PKCE                                                                      |
-| Scopes                        | `openid email profile`                                   | `openid email profile`                                                                                 |
-| Token endpoint authentication | Client secret in the request body (`client_secret_post`) | Client secret in the request body (`client_secret_post`)                                               |
-| ID token signing              | RS256                                                    | RS256                                                                                                  |
-| Sign-in callback              | `https://localhost:5446/api/workforce/login/callback`    | `https://localhost:5646/api/auth/auth0/callback` or `https://localhost:5646/api/auth/cognito/callback` |
-| Fresh authorization callback  | `https://localhost:5446/api/workforce/action/callback`   | Not used                                                                                               |
+| Setting                       | Staff app                                                | Holder app                                               |
+| ----------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
+| Application type              | Confidential web application with a client secret        | Confidential web application with a client secret        |
+| Grant                         | Authorization code with S256 PKCE                        | Authorization code with S256 PKCE                        |
+| Scopes                        | `openid email profile`                                   | `openid email profile`                                   |
+| Token endpoint authentication | Client secret in the request body (`client_secret_post`) | Client secret in the request body (`client_secret_post`) |
+| ID token signing              | RS256                                                    | RS256                                                    |
+| Sign-in callback              | `https://localhost:5446/api/workforce/login/callback`    | `https://localhost:5646/api/auth/PROVIDER/callback`      |
+| Fresh authorization callback  | `https://localhost:5446/api/workforce/action/callback`   | Not used                                                 |
 
 The staff app origin comes from `APP_ORIGIN`; `https://localhost:5446` is the documented default. The holder app origin is fixed at `https://localhost:5646`.
+
+Both apps accept the provider IDs `auth0`, `cognito` and `oidc`. Use `oidc` for any other OIDC provider; its sign-in button reads "Single Sign-On". In the holder app, `PROVIDER` in the callback is the provider ID, for example `https://localhost:5646/api/auth/oidc/callback`. The staff app callbacks are the same for every provider ID.
 
 ### What You Configure in the XKOVA Console
 

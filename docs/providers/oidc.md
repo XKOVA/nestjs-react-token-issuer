@@ -2,7 +2,7 @@
 
 This guide lists what the starter requires from any OpenID Connect provider, such as Okta or Microsoft Entra ID. It describes only what the code enforces. The same adapter, `apps/api/src/auth/oidc.ts`, serves the staff (workforce) app and the holder (member) app.
 
-Status: Auth0 and Amazon Cognito are tested. Okta, Microsoft Entra ID and every other provider are not tested.
+Status: Tested with Auth0 and Amazon Cognito. The `oidc` provider ID is covered by automated tests with a simulated provider only. Okta, Microsoft Entra ID and every other real provider are not tested.
 
 ## Contents
 
@@ -37,8 +37,9 @@ Register these exact URLs with the provider. The scheme, host, port and path mus
 | Staff app  | Fresh authorization            | `https://localhost:5446/api/workforce/action/callback` |
 | Holder app | Sign-in, provider ID `auth0`   | `https://localhost:5646/api/auth/auth0/callback`       |
 | Holder app | Sign-in, provider ID `cognito` | `https://localhost:5646/api/auth/cognito/callback`     |
+| Holder app | Sign-in, provider ID `oidc`    | `https://localhost:5646/api/auth/oidc/callback`        |
 
-The staff app origin comes from `APP_ORIGIN` (default example `https://localhost:5446`). The holder app origin is fixed at `https://localhost:5646`. The starter does not call a provider logout endpoint, so no logout return URL is needed.
+The staff app callbacks are the same for every provider ID. For another OIDC provider, use the holder app's `oidc` callback. The staff app origin comes from `APP_ORIGIN` (default example `https://localhost:5446`). The holder app origin is fixed at `https://localhost:5646`. The starter does not call a provider logout endpoint, so no logout return URL is needed.
 
 ## Discovery, Issuer and Keys
 
@@ -78,12 +79,20 @@ The policy is set in the private workforce configuration as `actionPolicy`. It m
 
 ## Provider IDs in the Configuration
 
-The configuration files accept only `auth0` and `cognito` as provider IDs, and the apps label the sign-in button with those names.
+Both configuration files accept these provider IDs:
 
-- Staff app: the `provider` field is a label only.
-- Holder app: the `id` field is the label and also selects the callback path.
+- `auth0` for Auth0.
+- `cognito` for Amazon Cognito.
+- `oidc` for any other OpenID Connect provider, such as Okta or Microsoft Entra ID.
 
-To connect another provider without code changes, put its values under one of these IDs. To show its own name, extend the provider list in `apps/api/src/sandbox/config.ts`, `apps/api/src/holder/config.ts`, `packages/contracts/src/holder.ts` and `apps/web/src/sandbox/client.ts`, and the labels in `apps/web/src/sandbox/App.tsx` and `apps/web/src/holder/App.tsx`.
+The sign-in and token checks above are the same for every ID.
+
+- Staff app: the `provider` field is a label only. The callbacks are `/api/workforce/login/callback` and `/api/workforce/action/callback` for every ID.
+- Holder app: the `id` field is the label and also selects the callback path. The `oidc` record uses `/api/auth/oidc/callback`. The provider list holds one to three records, one per ID.
+
+The sign-in button for the `oidc` ID reads "Continue With Single Sign-On". To show your provider's name instead, change `providerName` in `apps/web/src/sandbox/App.tsx` and `apps/web/src/holder/App.tsx`.
+
+The automated tests sign a holder in through the `oidc` record with a simulated provider and load staff and holder files that use it. They do not show that a real provider meets these requirements. Okta, Microsoft Entra ID and other real providers have not been run with this starter.
 
 ## XKOVA Console Registration
 

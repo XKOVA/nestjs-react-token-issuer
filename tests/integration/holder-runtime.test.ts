@@ -87,13 +87,22 @@ async function begin(
 }
 
 describe('HT09–HT12 holder BFF HTTP, actual encrypted PostgreSQL and signed synthetic OIDC; no live acceptance', () => {
-  it.each(['auth0', 'cognito'] as const)(
+  it.each(['auth0', 'cognito', 'oidc'] as const)(
     'keeps the original existing-member binding on normal %s callbacks and completed retries',
     async (provider) => {
-      const u = holderUpstream(databaseUrl);
+      // The generic `oidc` ID runs beside both tested IDs, with its own registration and member.
+      const u = holderUpstream(
+        databaseUrl,
+        provider === 'oidc' ? ['auth0', 'cognito', 'oidc'] : undefined,
+      );
       u.controls.enrollmentCreated = false;
       const server = await start(u),
         flow = await begin(server, u, provider);
+      if (provider === 'oidc')
+        expect(
+          (await request(server).get('/api/runtime').expect(200)).body
+            .providers,
+        ).toEqual(['auth0', 'cognito', 'oidc']);
       const first = await request(server)
         .get(flow.callback)
         .set('Cookie', flow.cookie)

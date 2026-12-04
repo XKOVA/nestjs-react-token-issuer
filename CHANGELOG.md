@@ -3,6 +3,7 @@
 ## 0.1.0-preview.1: Unreleased
 
 - Add a Bring Your Own Sign-On section to the README covering staff and holder sign-in, provider settings and XKOVA Console registration. Add a guide for other OIDC providers and correct the Auth0 and Cognito guides to the routes and settings in the code. Rewrite the public docs in plain language.
+- Add an `oidc` provider ID for staff and holder sign-in, alongside `auth0` and `cognito`, for any other OpenID Connect provider. The holder provider list now holds one to three records. The `oidc` ID is tested only with a simulated provider.
 - Remove built-in API hosts other than the public sandbox. The API allowlist names only `https://sandbox-api.xkova.com`; `XKOVA_ALLOWED_API_ORIGINS` adds exact origins for another XKOVA installation, and `XKOVA_SIGNING_ORIGIN` (default `https://sign.xkova.com`) sets the hosted signing page, returned to the browser by the runtime endpoint.
 - Replace internal planning records with public contributor documentation.
 - Override `ws` to `8.23.0` (GHSA-37g9-w4hg-h9qr, reached through `viem`); `npm audit` reports 0 vulnerabilities. `viem` is unchanged.

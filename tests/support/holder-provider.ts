@@ -6,11 +6,15 @@ import {
   sign,
 } from 'node:crypto';
 import { expect } from 'vitest';
+import type { ProviderId } from '@starter/contracts';
 import type { HolderSettings } from '../../apps/api/src/holder/config.js';
 import { holderFixture } from './holder-fixture.js';
 
 /** Versioned synthetic IdP/customer-API double. No network fallback or real provider identity is permitted. */
-export function holderUpstream(databaseUrl: string) {
+export function holderUpstream(
+  databaseUrl: string,
+  providerIds: ProviderId[] = ['auth0', 'cognito'],
+) {
   const workspaceId = randomUUID();
   const settings: HolderSettings = {
     ...holderFixture().settings,
@@ -23,8 +27,8 @@ export function holderUpstream(databaseUrl: string) {
     allowedApiOrigins: ['https://sandbox-api.xkova.com'],
     signingOrigin: 'https://sign.example.test',
     workspaceId,
-    providers: ['auth0', 'cognito'].map((id, index) => ({
-      id: id as 'auth0' | 'cognito',
+    providers: providerIds.map((id, index) => ({
+      id,
       issuer: `https://${id}.example.test/`,
       providerNamespace: `oidc:https://${id}.example.test/`,
       clientId: `fixture-${id}`,
@@ -299,7 +303,7 @@ export function holderUpstream(databaseUrl: string) {
         merchant_role_state: 'none',
       });
     const wallet = {
-      id: walletIds.get(session.provider as 'auth0' | 'cognito'),
+      id: walletIds.get(session.provider as ProviderId),
       tenant_id: settings.tenantId,
       account_holder_id: controls.wrongWalletOwner
         ? randomUUID()
