@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.1.0-preview.1: Unreleased
+
+- Add a Bring Your Own Sign-On section to the README covering staff and holder sign-in, provider settings and XKOVA Console registration. Add a guide for other OIDC providers and correct the Auth0 and Cognito guides to the routes and settings in the code. Rewrite the public docs in plain language.
+- Remove built-in API hosts other than the public sandbox. The API allowlist names only `https://sandbox-api.xkova.com`; `XKOVA_ALLOWED_API_ORIGINS` adds exact origins for another XKOVA installation, and `XKOVA_SIGNING_ORIGIN` (default `https://sign.xkova.com`) sets the hosted signing page, returned to the browser by the runtime endpoint.
+- Replace internal planning records with public contributor documentation.
+- Override `ws` to `8.23.0` (GHSA-37g9-w4hg-h9qr, reached through `viem`); `npm audit` reports 0 vulnerabilities. `viem` is unchanged.
+- Pin public server SDK alpha.19. The staff app requires the Control Safe owners to sign the access-registry attachment (`set_policy`) before mint is offered, shows `tokenization_safe_nonce_blocked` as a named blocked state without retrying, and explains `tokenization_symbol_reserved` on deploy. Holder and staff sessions use the SDK refresh ceiling, session checks outside the store lock and the terminal-session check. Holder transfers use the selected chain's wallet readiness. Em dashes were removed from UI strings and docs.
+- Pin public server SDK alpha.8 and add a staff app composition with verified subject and registration binding, encrypted stores, explicit resource reads and PostgreSQL recovery tests.
+- Keep complete OIDC callbacks, including RFC 9207 issuer and state validation; keep only verified standard assurance claims.
+- Add exact-pinned TourKit React 0.2.0 guided tours with state-aware chapters, explicit action handoffs, pause, resume and end, native dialog focus and full guided browser journeys.
+- Add viewport toasts for requests, errors, refreshes and result changes, including inside dialogs; add safe detail dialogs and keep input and role scope intact.
+- Pin server SDK alpha.7 in the API workspace and lockfile.
+- Move the continue action after the workspace and review, keep progress above it, and explain the demo, roles and key concepts in a sidebar that collapses on phones.
+- Use Title Case for headings and actions; fix saved-record and role-card hover colors, add pressed, disabled and focus palettes, clearer field borders and status colors, with contrast tests.
+- Add a guided preview, role cards and role switching, amount feedback, status explanations, optional technical and scenario details and keyboard-friendly dialogs; expand browser tests.
+- Add the standalone TAMS demo token issuer preview: synthetic deployment, confirmed allowlist, two-owner mint, holder transfer, then pause and resume restrictions.
+- Add scoped roles and cookies, strict schemas, saved requests, exact amounts, idempotency and explicit unresolved states.
+- Add encrypted PostgreSQL and inbox foundations, signed OIDC test doubles, HTTP tests, Chromium and axe journeys, CI without secrets and independent folder checks.
+- Document SDK limitations and Console, provider and signer prerequisites. Production use is not supported.
