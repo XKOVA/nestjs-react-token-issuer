@@ -6,21 +6,25 @@
 - [What Is Tested](#what-is-tested)
 - [XKOVA Integration](#xkova-integration)
 - [Limitations](#limitations)
-- [Server SDK Alpha.19](#server-sdk-alpha19)
+- [Server SDK Alpha.23](#server-sdk-alpha23)
 
 ## Versions
 
+The API pins `viem@2.58.10` for local Safe typed-data hashing and holder transfer validation. The lockfile resolves `ws@8.23.1`.
+
 | Component                   | Version                                                   |
 | --------------------------- | --------------------------------------------------------- |
-| Node / npm                  | 22.23.4 / 10.9.9                                          |
+| Node / npm                  | 26.14.0 / 11.21.3                                         |
 | TypeScript                  | 5.9.3, strict                                             |
 | NestJS / Swagger            | 12.6.3 / 12.1.3                                           |
 | React / Vite / React plugin | 19.3.1 / 8.4.1 / 6.3.1                                    |
-| SDK / openid-client         | 0.1.0-alpha.19 / 6.9.1                                    |
+| SDK / openid-client         | 0.1.0-alpha.23 / 6.9.1                                    |
 | Zod / pg / Vitest           | 4.6.7 / 8.23.1 / 5.1.2                                    |
 | Playwright / Chromium / axe | 1.65.2 / 159.0.8154.6 / 4.14.1                            |
 | PostgreSQL                  | 17.11; digest-pinned multi-architecture image             |
 | Platform                    | macOS arm64 locally; Linux in the bundled GitHub workflow |
+
+TypeScript stays on 5.9.3 because [NestJS Swagger 12.1.3](https://github.com/nestjs/swagger/blob/12.1.3/package.json) declares a TypeScript peer range of `^5.5.0 || ^6.0.0`.
 
 ## What Is Tested
 
@@ -42,11 +46,11 @@ Published tokenization methods include `deployErc20`, `retrieve`, `mint`, `acces
 
 Preview assets, networks, addresses, Safe owners and confirmations are fixtures. A real run needs your own Console setup: staff application and admission, an admin Safe on the same chain, token entitlements and roles, and a holder Member Authentication application. Sign-in, wallet access, fresh authorization, signing and settlement are separate capabilities. `npm run test:live` prints a pointer to the [optional live checklist](optional-live-testing.md) and exits 2.
 
-## Server SDK Alpha.19
+## Server SDK Alpha.23
 
-The API pins `@xkova/sdk@0.1.0-alpha.19` exactly.
+The API pins `@xkova/sdk@0.1.0-alpha.23` exactly.
 
-Integrity: `sha512-otvOUdD8Ec/qRRaVrsxRcO1fln3iVS+d9tZUtbncLqgcaFJdgJJyzDA+J6u+ueYyFbEddnUMMVb1/O1SkU5L+Q==`
+Integrity: `sha512-PDllZ6wBQ9sfdDuEt+q3MJrJmuhGcicjfRLE5XKwPOJDaPrW/wUFTlRhmc8UOQ81gum49aTw+ZDyHc2xd07NFw==`
 
 No workspace depends on `@xkova/browser`. The installed SDK license text is identical to this starter's LICENSE.
 
@@ -57,7 +61,7 @@ No workspace depends on `@xkova/browser`. The installed SDK license text is iden
 | Workforce session refresh ceiling         | `XKOVAWorkforceBffClient` resolution passes `exclusiveValidation: false`; the encrypted store keeps `refreshCeilingExpiresAt`; the staff cookie is capped at the earlier of one hour and the XKOVA expiry.               |
 | Treasury draft `Idempotency-Key`          | This app never drafts treasury transfers. The shared product path sends the saved work reference as the key and reuses it on recovery.                                                                                   |
 | `tokenization_safe_nonce_blocked`         | Returned as `TOKEN_BUILD_BLOCKED` with the named operations, transfers, unreserved Safe nonces and truncation flag. The page shows a blocked panel and never retries.                                                    |
-| Access-registry attachment (`set_policy`) | Derived from the token read, `access_registry_wire_waiting_on` and the operations list. Mint is offered only after the attachment is `confirmed`. See [workforce integration](workforce-integration.md).                 |
+| Access-registry attachment (`set_policy`) | Mint uses the token’s `access_registry_attachment` state. The matching pending operation supplies signing status only. See [workforce integration](workforce-integration.md).                                            |
 | `tokenization_symbol_reserved`            | Returned as `TOKEN_SYMBOL_RESERVED` with a message to choose another symbol.                                                                                                                                             |
 | Contract reads by token standard          | The holder reads only ERC-20 `balanceOf` and `paused`, and registry `hasAccess`; no `abi_name` is used.                                                                                                                  |
 | `getOperation` optional query             | Existing three-argument calls still work. Step plans are not requested.                                                                                                                                                  |

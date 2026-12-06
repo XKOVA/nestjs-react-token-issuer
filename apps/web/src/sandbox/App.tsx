@@ -452,14 +452,16 @@ export function WorkforceApp() {
         error instanceof WorkforceRequestError &&
         error.code === 'TOKEN_BUILD_BLOCKED'
       ) {
-        // A refusal reserved nothing. Show what blocks it; never retry the build automatically.
+        // Show the exact blockers without resubmitting the build.
         setBuildBlocked(error.blocked ?? null);
         notices.notify({
           kind: 'error',
-          title: 'Token Operation Blocked',
+          title: error.blocked?.deployPreflight
+            ? 'Deploy Blocked'
+            : 'Token Operation Blocked',
           message: error.message,
           detail:
-            'Sign and execute, or cancel, the named Control Safe entries in nonce order, refresh existing state, then prepare the operation again.',
+            'Resolve the named entries in nonce order and refresh the Control Safe before preparing the operation again.',
         });
         requestAnimationFrame(() => {
           if (scope === generation.current)
@@ -576,14 +578,26 @@ export function WorkforceApp() {
   async function prepareLedger(command: LedgerCommand) {
     if (!session) return;
     const reference = crypto.randomUUID();
+    const priorLocation = location.pathname + location.search;
     saveRef('ledger', reference);
     saveRef('work', reference);
-    const saved = workSchema.parse(
-      await scopedRequest('/api/workforce/requests', {
-        body: { reference, command },
-        csrf: session.csrf,
-      }),
-    );
+    let saved;
+    try {
+      saved = workSchema.parse(
+        await scopedRequest('/api/workforce/requests', {
+          body: { reference, command },
+          csrf: session.csrf,
+        }),
+      );
+    } catch (error) {
+      if (
+        error instanceof WorkforceRequestError &&
+        error.blocked?.deployPreflight &&
+        initialRefs().ledger === reference
+      )
+        history.replaceState(null, '', priorLocation);
+      throw error;
+    }
     setLedgerWork(saved);
     setWork(saved);
     setReview(undefined);
@@ -1197,6 +1211,11 @@ export function WorkforceApp() {
                 onDetails={setDetail}
                 buildBlocked={buildBlocked}
                 onDismissBlocked={() => setBuildBlocked(null)}
+                onCancelBlocked={(operationId, tokenId) =>
+                  void run(() =>
+                    prepare({ kind: 'cancel-operation', operationId, tokenId }),
+                  )
+                }
                 onReview={(id, tokenId) =>
                   void run(() => selectReview(id, tokenId))
                 }

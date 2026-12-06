@@ -15,7 +15,7 @@ import supertest from 'supertest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createWorkforceApp } from '../../apps/api/src/sandbox/app.js';
 import { RecordCipher } from '../../apps/api/src/persistence/cipher.js';
-import { workforceUpstream } from '../support/workforce-upstream.js';
+import { safeData, workforceUpstream } from '../support/workforce-upstream.js';
 
 if (!process.env.DATABASE_URL)
   throw new Error('Use npm run test:db for the isolated database');
@@ -754,6 +754,65 @@ function enableCreation(env: Awaited<ReturnType<typeof environment>>) {
     (v) => v.endsWith('.create') || v.endsWith('.deploy'),
   );
 }
+describe('deployment Safe queue preflight', () => {
+  it.each([
+    { status: 'pending_sign', sameSafe: true, expected: 409 },
+    { status: 'confirmed', sameSafe: true, expected: 201 },
+    { status: 'pending_sign', sameSafe: false, expected: 201 },
+  ])(
+    'handles a $status operation with same Safe $sameSafe',
+    async ({ status, sameSafe, expected }) => {
+      const env = await environment();
+      enableCreation(env);
+      const alice = env.actor(0);
+      await alice.login();
+      const opId = `tkop_${'P'.repeat(22)}`;
+      const admin = env.upstream.settings.provider.issuerAdminSafeAddress!;
+      const other = `0x${'8'.repeat(40)}`;
+      env.upstream.tokenOperations.set(opId, {
+        id: opId,
+        kind: 'set_policy',
+        status,
+        typed: safeData(sameSafe ? admin : other, other, '0x', '6'),
+        hash: `0x${'3'.repeat(64)}`,
+        to: null,
+        amount: null,
+        addresses: null,
+        signatures: [],
+      });
+      const reference = randomUUID();
+      const response = await alice.request('post', '/api/workforce/requests', {
+        reference,
+        command: ledgerMaterial(env, 'tokenization.erc20.deploy'),
+      });
+      expect(response.status).toBe(expected);
+      if (expected === 409) {
+        expect(response.body).toMatchObject({
+          code: 'TOKEN_BUILD_BLOCKED',
+          blocked: {
+            deployPreflight: true,
+            operations: [
+              {
+                operationId: opId,
+                tokenId: env.upstream.tokenId,
+                kind: 'set_policy',
+                safeNonce: 6,
+              },
+            ],
+          },
+        });
+        expect(
+          (await alice.request('get', `/api/workforce/work/${reference}`))
+            .status,
+        ).toBe(403);
+      }
+      expect(env.upstream.ledger.metrics).toMatchObject({
+        reservationCalls: 0,
+        mutations: 0,
+      });
+    },
+  );
+});
 describe('RS08-RS14 mounted exact request journal and normal assignment continuation', () => {
   it('keeps creation disabled without the API-issued delegation and rejects mutation without CSRF', async () => {
     const env = await environment(),

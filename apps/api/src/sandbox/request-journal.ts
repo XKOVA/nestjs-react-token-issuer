@@ -1,6 +1,6 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { z } from 'zod';
-import { XKOVAApiError } from '@xkova/sdk';
+import { isHumanAuthorizationRequired } from '@xkova/sdk';
 import type { XKOVAWorkforceActionGrant } from '@xkova/sdk/workforce-bff';
 import type {
   createWorkforceAuth,
@@ -47,7 +47,6 @@ export interface RequestJournalPorts {
     'inspectAction' | 'withRequestResources'
   >;
 }
-const opaque = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 /**
  * Owns only bounded creation/governance reservation, approval and result recovery.
  * Existing transfer/mint/access/pause and wallet-signing workflows retain their own operation contracts.
@@ -576,14 +575,8 @@ export class WorkforceRequestJournal {
             'A fresh human grant was not established; keep this outcome for investigation',
           );
       } catch (error) {
-        if (
-          error instanceof XKOVAApiError &&
-          error.code === 'human_authorization_required'
-        ) {
-          const locator = z
-            .object({ authorization_token: opaque })
-            .passthrough()
-            .parse(error.details).authorization_token;
+        if (isHumanAuthorizationRequired(error)) {
+          const locator = error.details.authorization_token;
           const actionReview = await this.ports.auth.inspectAction(
             reference,
             locator,

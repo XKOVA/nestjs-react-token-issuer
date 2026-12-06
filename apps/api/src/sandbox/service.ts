@@ -8,7 +8,11 @@ import {
 import type { Pool } from 'pg';
 import type { Request } from 'express';
 import { z } from 'zod';
-import { XKOVAApiError } from '@xkova/sdk';
+import {
+  XKOVAApiError,
+  isHumanAuthorizationRequired,
+  isStaffMpcProvisioningPending,
+} from '@xkova/sdk';
 import {
   createXKOVAWorkforceCsrfToken,
   verifyXKOVAWorkforceCsrfToken,
@@ -124,9 +128,6 @@ const opaque = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const uuid = z.uuid();
 const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/);
 const staffWalletId = z.string().regex(/^mpc_[A-Za-z0-9]{22}$/);
-const pendingProvisioning = z
-  .object({ retry_after_seconds: z.literal(1) })
-  .strict();
 const fresh = () => randomBytes(32).toString('base64url');
 
 /** Opaque retry cookie only; the actual callback/code stays encrypted and server-side. */
@@ -1013,14 +1014,8 @@ export class SandboxWorkforceService {
         return result;
       } catch (error) {
         if (!started) throw error;
-        if (
-          error instanceof XKOVAApiError &&
-          error.code === 'human_authorization_required'
-        ) {
-          const locator = z
-            .object({ authorization_token: opaque })
-            .passthrough()
-            .parse(error.details).authorization_token;
+        if (isHumanAuthorizationRequired(error)) {
+          const locator = error.details.authorization_token;
           await this.work.replace(workRef, {
             ...saved,
             state: 'authorization_required',
@@ -1043,10 +1038,7 @@ export class SandboxWorkforceService {
         }
         if (
           saved.spec.kind === 'provision-wallet' &&
-          error instanceof XKOVAApiError &&
-          error.status === 503 &&
-          error.code === 'staff_mpc_provisioning_pending' &&
-          pendingProvisioning.safeParse(error.details).success
+          isStaffMpcProvisioningPending(error)
         ) {
           // Fence the consumed phase before the fallible read. A failed write leaves
           // the earlier durable requesting checkpoint non-replayable as well.
@@ -1091,7 +1083,10 @@ export class SandboxWorkforceService {
               walletId: wallet.id,
             },
           });
-          throw new StaffWalletProvisioningPending(workRef);
+          throw new StaffWalletProvisioningPending(
+            workRef,
+            error.retryAfterSeconds,
+          );
         }
         await this.work.replace(workRef, {
           ...saved,

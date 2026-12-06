@@ -72,7 +72,7 @@ The app listens on `127.0.0.1` and fails if the port is in use. Use a different 
 | `workforceKey`                                                  | Registered `xkova_wf_` selector; identifies the application, grants no human authority                                                                     |
 | `applicationId`, `tenantId`, `workspaceId`, `providerNamespace` | Exact values from the registration; never chosen in the browser or inferred from email                                                                     |
 | `allowedChainRefs`                                              | Allowed decimal EVM test-chain references, such as `43113`; XKOVA must also report `is_testnet`                                                            |
-| `issuerAdminSafeAddress`                                        | The existing admin Safe on the same chain; must match the returned signing domain                                                                          |
+| `issuerAdminSafeAddress` (optional)                             | Legacy profile field. New configurations use the token read to identify the admin Safe.                                                                    |
 | `creationChains` (optional)                                     | Fuji chain UUID, reference `43113` and name from your setup. Empty or absent disables creation ([resource requests](request-receipts.md))                  |
 | `actionPolicy` (optional)                                       | `requiredAcrValues`, `requiredAmrValues`, `maxAuthAgeSeconds` (1 to 300) and a `qualificationReference` label; at least one ACR or AMR value               |
 | `webhook` (optional)                                            | Webhook secret and read-only observer key ([workforce webhooks](workforce-webhooks.md))                                                                    |
@@ -117,13 +117,15 @@ Wallet setup and transaction signing happen in the XKOVA signing window. The pag
 
 Existing tokens and vaults need explicit grants from the administrator. For a token with a managed Control Safe, grant both the token and the Control Safe to the signer. The signer must also be a current owner with an active staff wallet.
 
+Signing review and cancellation use `admin_safe_address` from `tokenization.retrieve`. Signing review also checks any saved deployment binding, the operation’s signing domain, token, chain and recomputed Safe digest. If the token reports no admin Safe, the starter stops the Safe operation.
+
 Creating new resources uses the request workflow in [resource requests](request-receipts.md). Creating a resource does not grant the creator access to it: an administrator assigns it in the Console and the staff member signs in again. There is no fallback to a tenant key, self-admission or wider visibility.
 
 ## Access Registry Attachment Before Mint
 
 After a deploy with an access registry, XKOVA builds the registry attachment: a tokenization operation of kind `set_policy` whose `access_registry_proxy_address` equals the token's registry. It appears in `tokenization.listOperations` like any other operation. XKOVA refuses a token build while an unsigned operation or unexecuted treasury transfer holds an earlier nonce on the same Control Safe, so the attachment must be signed and executed before a mint is built.
 
-[`sandbox/registry-wire.ts`](../apps/api/src/sandbox/registry-wire.ts) derives the attachment state from the token read (`access_registry_proxy_address`, `access_control`, `access_registry_wire_waiting_on`) and the operations list. [`sandbox/product.ts`](../apps/api/src/sandbox/product.ts) adds it to each token in `GET /api/workforce/workspace` as `registry` and `mintAvailable`. A mint command returns `409 TOKEN_REGISTRY_NOT_ATTACHED` before any XKOVA call unless the state is `attached` or the token has no registry.
+[`sandbox/registry-wire.ts`](../apps/api/src/sandbox/registry-wire.ts) uses `access_registry_attachment` from `tokenization.retrieve`. The operation list describes the signing phase of the exact pending `operation_id`. [`sandbox/product.ts`](../apps/api/src/sandbox/product.ts) includes `registry` and `mintAvailable` in `GET /api/workforce/workspace`. A mint command returns `409 TOKEN_REGISTRY_NOT_ATTACHED` before submitting a build unless XKOVA reports `attached` or the token has no registry.
 
 | State                | Meaning                                                                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -131,9 +133,10 @@ After a deploy with an access registry, XKOVA builds the registry attachment: a 
 | `pending_build`      | A registry is recorded but XKOVA has not built the attachment yet. Refresh.                                                                                   |
 | `waiting`            | The attachment waits behind an earlier Safe nonce; the page names the operation or treasury transfer.                                                         |
 | `awaiting_signature` | **Attach Access Registry** needs owner signatures. Use **Review for Signing**, with the same review, fresh sign-in and hosted signing as any token operation. |
-| `executing`          | Signed and with the relayer. Mint stays unavailable until XKOVA reports `confirmed`.                                                                          |
-| `attached`           | XKOVA reports the attachment `confirmed`. Mint is available.                                                                                                  |
-| `unattached`         | The attachment ended `failed` or `reverted`. XKOVA does not rebuild it, so mint stays unavailable in this starter.                                            |
+| `executing`          | XKOVA reports a pending attachment. Refresh the workspace for its latest status.                                                                              |
+| `attached`           | The token read reports `attached`. Mint is available.                                                                                                         |
+| `unattached`         | The token read reports `failed` or `cancelled`. Mint stays unavailable.                                                                                       |
+| `unverified`         | A registry is configured and the token read has no recognized attachment state. Mint stays unavailable.                                                       |
 
 The Mint option and **Prepare Exact Request** stay disabled with an explanation until `mintAvailable` is true. The starter never cancels an attachment; a cancelled attachment leaves the registry unattached for good.
 

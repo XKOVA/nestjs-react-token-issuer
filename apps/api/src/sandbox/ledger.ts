@@ -7,6 +7,7 @@ import {
   inspectWorkforceRequestReceipt,
   type WorkforceReceiptExpectation,
 } from './request-receipt.js';
+import { DeployQueueBlocked, projectSafeBlockers } from './registry-wire.js';
 
 export type LedgerView = ReturnType<typeof inspectWorkforceRequestReceipt>;
 /** Encrypted local request checkpoint. A receipt is correlation, never a resource/admission grant. */
@@ -151,9 +152,46 @@ export async function checkLedgerAuthority(
       )
     )
       fail('Assign and activate the same-chain admin Safe before deployment');
+    await checkDeployQueue(bound, selected.id, expectedAddress);
   }
   return selected.id;
 }
+
+/** Checks the selected Safe across tokens and vaults using the workforce session. */
+async function checkDeployQueue(
+  bound: WorkforceAuthority,
+  chainId: string,
+  safeAddress: string,
+) {
+  const queue = await bound.resources.tokenization.safeQueue(safeAddress, {
+    chain_id: chainId,
+  });
+  if (
+    queue.safe_address.toLowerCase() !== safeAddress ||
+    queue.chain_id !== chainId
+  )
+    fail('The Safe queue does not match the selected Safe and chain');
+  const operations = queue.operations.filter((op) => op.blocking && !op.stale);
+  const transfers = queue.transfers.filter(
+    (transfer) => transfer.blocking && !transfer.stale,
+  );
+  if (
+    queue.truncated ||
+    operations.length ||
+    transfers.length ||
+    queue.unreserved_safe_nonces.length
+  )
+    throw new DeployQueueBlocked({
+      ...projectSafeBlockers(
+        operations,
+        transfers,
+        queue.unreserved_safe_nonces,
+        queue.truncated,
+      ),
+      deployPreflight: true,
+    });
+}
+
 /** Stable resource fence shared with existing transfers; creation is fenced before its first reservation. */
 export function ledgerFence(
   command: LedgerCommand,

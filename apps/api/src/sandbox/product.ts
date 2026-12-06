@@ -53,6 +53,13 @@ export const productCommand = z.discriminatedUnion('kind', [
     })
     .strict(),
   z.object({ kind: z.enum(['pause', 'unpause']), tokenId: id }).strict(),
+  z
+    .object({
+      kind: z.literal('cancel-operation'),
+      tokenId: id,
+      operationId: id,
+    })
+    .strict(),
 ]);
 export type ProductCommand = z.infer<typeof productCommand>;
 export type SignatureTarget = { resourceId: string; tokenId?: string };
@@ -60,6 +67,15 @@ export type SignatureTarget = { resourceId: string; tokenId?: string };
 function fail(message: string): never {
   throw new ConflictException(message);
 }
+
+/** Reads the authoritative Safe from the token; missing deployment metadata blocks Safe operations. */
+function tokenAdminSafe(token: components['schemas']['CustomerToken']) {
+  const safe = address.safeParse(token.admin_safe_address);
+  if (!safe.success)
+    fail('XKOVA has not reported an admin Safe for this token');
+  return safe.data;
+}
+
 function granted(values: readonly string[], value: string) {
   if (!values.includes(value))
     fail('The resource is not granted to this staff application');
@@ -362,6 +378,7 @@ export function workforceProduct(
         if (
           operation.id !== target.resourceId ||
           operation.customer_token_id !== current.id ||
+          operation.chain.ref !== current.chain.ref ||
           operation.status !== 'pending_sign'
         )
           fail('This operation is not available for signing');
@@ -375,18 +392,21 @@ export function workforceProduct(
         digest = operation.safe_tx_hash;
         nonce = typed?.message.nonce ?? '';
         chainId = chain(settings, current.chain);
+        const adminSafe = tokenAdminSafe(current);
         const binding = await adminBinding?.(current.id);
-        if (binding && binding.chainId !== current.chain_id)
-          fail('The recorded token deployment chain changed');
-        const adminSafe =
-          binding?.address ?? settings.provider.issuerAdminSafeAddress;
         if (
-          !adminSafe ||
-          !typed ||
-          typed.domain.verifyingContract.toLowerCase() !==
-            adminSafe.toLowerCase()
+          binding &&
+          (binding.chainId !== current.chain_id ||
+            binding.address.toLowerCase() !== adminSafe.toLowerCase())
         )
-          fail('The configured admin Safe does not match the operation');
+          fail('The recorded token deployment authority changed');
+        if (
+          typed?.domain.verifyingContract.toLowerCase() !==
+          adminSafe.toLowerCase()
+        )
+          fail(
+            'The operation signing domain does not match the token admin Safe',
+          );
       }
       if (
         !typed ||
@@ -472,6 +492,71 @@ export function workforceProduct(
           fail('Independent owner quorum is not ready for submission');
         await beforeMutation();
         result = await bound.resources.treasury.executeTransfer(value.id, opts);
+      } else if (command.kind === 'cancel-operation') {
+        if (treasury) fail('Token commands are unavailable in this app');
+        if (!bound.session.material.session.roles.includes('tokenize_admin'))
+          fail('A Tokenization Administrator must review the cancellation');
+        const current = await token(bound, command.tokenId);
+        const resource = bound.resources.tokenization;
+        const operation = await resource.getOperation(
+          current.id,
+          command.operationId,
+        );
+        if (
+          operation.id !== command.operationId ||
+          operation.customer_token_id !== current.id ||
+          operation.chain.ref !== current.chain.ref ||
+          operation.status !== 'pending_sign' ||
+          !operation.typed_data
+        )
+          fail('The exact operation must still be waiting for signatures');
+        const safe = tokenAdminSafe(current);
+        const queue = await resource.safeQueue(safe, {
+          chain_id: current.chain_id,
+        });
+        const entry = queue.operations.find(
+          (item) => item.operation_id === operation.id,
+        );
+        if (
+          queue.chain_id !== current.chain_id ||
+          queue.safe_address.toLowerCase() !== safe.toLowerCase() ||
+          queue.truncated ||
+          !entry ||
+          entry.customer_token_id !== current.id ||
+          entry.kind !== operation.kind ||
+          entry.status !== 'pending_sign' ||
+          entry.stale ||
+          entry.submitted
+        )
+          fail('Refresh the exact Safe queue before cancelling this operation');
+        if (
+          [...queue.operations, ...queue.transfers].some(
+            (item) => !item.stale && item.safe_nonce > entry.safe_nonce,
+          )
+        )
+          fail(
+            'Resolve later Safe reservations before cancelling this operation',
+          );
+        if (
+          entry.kind === 'set_policy' &&
+          !queue.unreserved_safe_nonces.some(
+            (nonce) => nonce < entry.safe_nonce,
+          )
+        )
+          fail('Sign this registry attachment to keep the token usable');
+        await beforeMutation();
+        const cancelled = await resource.cancelOperation(
+          current.id,
+          operation.id,
+          opts,
+        );
+        if (
+          cancelled.id !== operation.id ||
+          cancelled.customer_token_id !== current.id ||
+          cancelled.status !== 'cancelled'
+        )
+          fail('Read the original operation to verify its cancellation');
+        result = cancelled;
       } else {
         if (treasury) fail('Token commands are unavailable in this app');
         const current = await token(bound, command.tokenId);

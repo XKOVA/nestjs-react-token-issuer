@@ -37,26 +37,8 @@ export function createHolderService(
     baseUrl: settings.apiUrl,
     apiKey: settings.relayApiKey,
     timeoutMs: UPSTREAM_TIMEOUT_MS,
-    fetchImpl: async (url, init) => {
-      const headers = new Headers(init?.headers);
-      // Neither a browser nor a resolved member/staff resource client may inject identity headers into the relay principal.
-      for (const name of [
-        'X-Member-Session-Id',
-        'X-Account-Holder-Id',
-        'X-XKOVA-Publishable-Key',
-        'X-Workforce-Session',
-        'X-XKOVA-Workforce-Key',
-        'X-XKOVA-Workforce-Request',
-        'X-XKOVA-Human-Authorization',
-        'X-OIDC-ID-Token',
-        'X-End-User-Id',
-      ])
-        if (headers.has(name))
-          throw new Error(
-            'Identity headers are forbidden on the holder relay transport',
-          );
-      return (fetchImpl ?? fetch)(url, init);
-    },
+    tenantOnly: true,
+    fetchImpl,
   });
   const transfers = new HolderTransfers(
     settings,

@@ -326,6 +326,10 @@ export function LedgerWorkspace({
                   ))}
                 </select>
               </label>
+              <p>
+                The deployment check covers only tokens visible to this staff
+                session.
+              </p>
               <label>
                 Token Access Mode
                 <select

@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
-import { XKOVAApiError } from '@xkova/sdk';
+import { XKOVAApiError, hasErrorCode, isStepUpRequired } from '@xkova/sdk';
 import {
   HumanActionRequired,
   StaffWalletProvisioningPending,
@@ -17,6 +17,7 @@ import {
   WorkforceSessionEndedError,
 } from '../auth/workforce.js';
 import {
+  DeployQueueBlocked,
   RegistryWireRequired,
   isSymbolReserved,
   safeNonceBlocked,
@@ -27,7 +28,6 @@ import {
   LOCAL_RETRY_AFTER_SECONDS,
   isClientAborted,
   isLocalCapacityFailure,
-  validRetryAfter,
   writeRequestFailure,
 } from '../persistence/request-failure.js';
 
@@ -61,11 +61,7 @@ export function isStaffSessionEnded(error: unknown) {
 
 /** Platform pass-through availability failure; its Retry-After is forwarded only when well formed. */
 export function isUpstreamUnavailable(error: unknown) {
-  return (
-    error instanceof XKOVAApiError &&
-    error.status === 503 &&
-    error.code === 'service_unavailable'
-  );
+  return hasErrorCode(error, 'service_unavailable') && error.status === 503;
 }
 
 /**
@@ -91,7 +87,10 @@ export class WorkforceErrors implements ExceptionFilter {
     const local = isLocalCapacityFailure(error);
     const ended = isStaffSessionEnded(error);
     const unavailable = isUpstreamUnavailable(error);
-    const blocked = safeNonceBlocked(error);
+    const blocked =
+      error instanceof DeployQueueBlocked
+        ? error.blocked
+        : safeNonceBlocked(error);
     const symbolReserved = isSymbolReserved(error);
     const upstreamStatus =
       error instanceof XKOVAApiError &&
@@ -135,13 +134,25 @@ export class WorkforceErrors implements ExceptionFilter {
       error,
       requestId,
     });
-    if (error instanceof StaffWalletProvisioningPending)
-      response.setHeader('Retry-After', '1');
-    else if (local)
+    if (error instanceof StaffWalletProvisioningPending) {
+      if (error.retryAfterSeconds !== undefined)
+        response.setHeader('Retry-After', String(error.retryAfterSeconds));
+    } else if (local)
       response.setHeader('Retry-After', String(LOCAL_RETRY_AFTER_SECONDS));
-    else if (unavailable) {
-      const retryAfter = validRetryAfter((error as XKOVAApiError).retryAfter);
-      if (retryAfter) response.setHeader('Retry-After', retryAfter);
+    else if (unavailable && error instanceof XKOVAApiError) {
+      const retryAfter = error.retryAfterSeconds;
+      if (retryAfter !== undefined)
+        response.setHeader('Retry-After', String(retryAfter));
+    }
+    if (isStepUpRequired(error)) {
+      response.status(403).json({
+        code: error.code,
+        message: error.details?.recent_sign_in_required
+          ? 'Sign in again with your staff identity before resuming the saved action.'
+          : 'Complete the required stronger authentication before resuming the saved action.',
+        requestId,
+      });
+      return;
     }
     const body = {
       code:
@@ -166,23 +177,26 @@ export class WorkforceErrors implements ExceptionFilter {
                           : error instanceof WorkforceBindingError
                             ? 'WORKFORCE_BINDING_MISMATCH'
                             : `HTTP_${status}`,
-      message: blocked
-        ? BUILD_BLOCKED_MESSAGE
-        : symbolReserved
-          ? SYMBOL_RESERVED_MESSAGE
-          : error instanceof HttpException
-            ? error.message
-            : error instanceof ZodError
-              ? 'Unexpected request fields'
-              : local
-                ? LOCAL_FAILURE_MESSAGE
-                : ended
-                  ? SESSION_ENDED_MESSAGE
-                  : unavailable
-                    ? UPSTREAM_UNAVAILABLE_MESSAGE
-                    : error instanceof WorkforceBindingError
-                      ? BINDING_MISMATCH_MESSAGE
-                      : UPSTREAM_FAILURE_MESSAGE,
+      message:
+        error instanceof DeployQueueBlocked
+          ? error.message
+          : blocked
+            ? BUILD_BLOCKED_MESSAGE
+            : symbolReserved
+              ? SYMBOL_RESERVED_MESSAGE
+              : error instanceof HttpException
+                ? error.message
+                : error instanceof ZodError
+                  ? 'Unexpected request fields'
+                  : local
+                    ? LOCAL_FAILURE_MESSAGE
+                    : ended
+                      ? SESSION_ENDED_MESSAGE
+                      : unavailable
+                        ? UPSTREAM_UNAVAILABLE_MESSAGE
+                        : error instanceof WorkforceBindingError
+                          ? BINDING_MISMATCH_MESSAGE
+                          : UPSTREAM_FAILURE_MESSAGE,
       requestId,
       ...(blocked ? { blocked } : {}),
       ...(error instanceof HumanActionRequired ||

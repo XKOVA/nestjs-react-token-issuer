@@ -17,7 +17,7 @@ Set up an endpoint in the Console that reaches a public HTTPS address you own an
 
 The filters use the treasury transfer events cancelled, drafted, executed, ready_to_execute, signed, confirmed and failed, and the tokenization operation events confirmed and failed. The worker needs the SDK reads `workspaces.retrieve`, `treasury.getTransfer` and `tokenization.getOperation`.
 
-Needs verification: the Console menu location for endpoints and the minimum permissions for the observer key. Do not use an unrestricted management key instead.
+For `tokenization.getOperation`, assign the observer key a role containing `token.read` and select the `token` scope. Verify those grants in the Console key preview. Include the read grant required by `treasury.getTransfer` if subscribing to treasury events. Live read-only token operation access requires the corresponding XKOVA deployment.
 
 ## Delivery and Recovery
 

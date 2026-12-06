@@ -59,16 +59,6 @@ export function isClientAborted(request: Request) {
   );
 }
 
-/** A platform Retry-After is forwarded only as delta-seconds or an exact IMF-fixdate. */
-export function validRetryAfter(value: string | undefined) {
-  return value &&
-    (/^\d{1,10}$/.test(value) ||
-      (Number.isFinite(Date.parse(value)) &&
-        new Date(value).toUTCString() === value))
-    ? value
-    : undefined;
-}
-
 const safe = (value: string | undefined) =>
   value && SAFE_CODE.test(value) && !CREDENTIAL_LIKE.test(value)
     ? value

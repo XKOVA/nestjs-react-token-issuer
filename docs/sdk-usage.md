@@ -17,7 +17,7 @@ This page maps the staff (workforce) app and the holder (member) app to the publ
 The API pins `@xkova/sdk@0.1.0-alpha.19`. Compared with alpha.15:
 
 - The member and workforce helpers added the refresh ceiling and session checks outside the store lock, and the member helper added `isXKOVAMemberSessionTerminalError`.
-- The token read added `access_registry_wire_waiting_on`.
+- The token read supplies `access_registry_attachment` and `access_registry_wire_waiting_on`.
 - Wallet readiness added per-chain `chains`.
 - `getOperation` added an optional trailing query.
 
@@ -55,7 +55,7 @@ Since alpha.15, `TreasuryTransferList` and `treasury.listTransfers()` expose a r
 
 ## Alpha.19 Adoption
 
-- Access-registry attachment: mint waits for the `set_policy` operation to be `confirmed` ([workforce integration](workforce-integration.md#access-registry-attachment-before-mint)). The attachment is signed through the existing `signingBootstrap()` hosted flow; no new SDK method is used.
+- Access-registry attachment waits for `tokenization.retrieve` to report `access_registry_attachment.state` as `attached` before mint. Owners sign the pending attachment through the existing `signingBootstrap()` hosted flow. See [workforce integration](workforce-integration.md#access-registry-attachment-before-mint).
 - `tokenization_safe_nonce_blocked` and `tokenization_symbol_reserved` are read from `XKOVAApiError.code` and `details` and shown without upstream text.
 - Holder sessions call `resolveResources` and `resolveSession` with `exclusiveValidation: false` and use the SDK refresh ceiling; the earlier local validation cache, refresh window and expiry-message matching were removed. Staff resolution also passes `exclusiveValidation: false`.
 - Mutations pass `{ idempotencyKey }` from the saved work reference; the SDK sends it as `Idempotency-Key`.

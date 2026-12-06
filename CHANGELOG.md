@@ -1,13 +1,22 @@
 # Changelog
 
-## 0.1.0-preview.1: Unreleased
+## 0.1.0-preview.1 (December 6, 2026)
 
+### Release Highlights
+
+- Pin the server SDK to `0.1.0-alpha.23`.
+- Use the token’s published admin Safe and access-registry attachment state. Use the SDK for the Safe queue, cancelled-operation recovery and read-only token operation access.
+- Verify Cognito workforce sign-in and the staff wallet and workspace reads in the public sandbox.
+
+### Earlier Preview Changes
+
+- Use Node.js 26.14.0 with its bundled npm 11.21.3 and Node.js 26 type definitions.
+- Update `viem` to 2.58.10 for Safe typed-data digest checks. Override `ws` to 8.23.1 (GHSA-37g9-w4hg-h9qr, reached through `viem`); `npm audit` reports 0 vulnerabilities.
 - Add a Bring Your Own Sign-On section to the README covering staff and holder sign-in, provider settings and XKOVA Console registration. Add a guide for other OIDC providers and correct the Auth0 and Cognito guides to the routes and settings in the code. Rewrite the public docs in plain language.
 - Add an `oidc` provider ID for staff and holder sign-in, alongside `auth0` and `cognito`, for any other OpenID Connect provider. The holder provider list now holds one to three records. The `oidc` ID is tested only with a simulated provider.
 - Remove built-in API hosts other than the public sandbox. The API allowlist names only `https://sandbox-api.xkova.com`; `XKOVA_ALLOWED_API_ORIGINS` adds exact origins for another XKOVA installation, and `XKOVA_SIGNING_ORIGIN` (default `https://sign.xkova.com`) sets the hosted signing page, returned to the browser by the runtime endpoint.
 - Replace internal planning records with public contributor documentation.
-- Override `ws` to `8.23.0` (GHSA-37g9-w4hg-h9qr, reached through `viem`); `npm audit` reports 0 vulnerabilities. `viem` is unchanged.
-- Update dependencies to the latest release in their current major version, including NestJS 12.6.3, Vite 8.4.1, Playwright 1.65.2, openid-client 6.9.1 and jose 6.2.19. TypeScript stays on 5.9.3 and Node.js types on 22.x.
+- Update dependencies to the latest release in their current major version, including NestJS 12.6.3, Vite 8.4.1, Playwright 1.65.2, openid-client 6.9.1 and jose 6.2.19. TypeScript stays on 5.9.3.
 - Update the CI actions to `actions/checkout` 7.0.1 and `actions/setup-node` 7.1.0, pinned by commit.
 - Pin public server SDK alpha.19. The staff app requires the Control Safe owners to sign the access-registry attachment (`set_policy`) before mint is offered, shows `tokenization_safe_nonce_blocked` as a named blocked state without retrying, and explains `tokenization_symbol_reserved` on deploy. Holder and staff sessions use the SDK refresh ceiling, session checks outside the store lock and the terminal-session check. Holder transfers use the selected chain's wallet readiness. Em dashes were removed from UI strings and docs.
 - Pin public server SDK alpha.8 and add a staff app composition with verified subject and registration binding, encrypted stores, explicit resource reads and PostgreSQL recovery tests.
