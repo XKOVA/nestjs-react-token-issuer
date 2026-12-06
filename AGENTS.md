@@ -4,7 +4,7 @@ This starter is a small, independent NestJS + React/Vite reference application t
 
 ## Commands
 
-Node 22.23.4 and npm 10.9.9 (see `.nvmrc` and `package.json` engines).
+Node 26.14.0 and npm 11.21.3 (see `.nvmrc` and `package.json` engines).
 
 | Command                                     | Purpose                                                                |
 | ------------------------------------------- | ---------------------------------------------------------------------- |
@@ -42,7 +42,8 @@ Ports must be free; never stop a process you did not start. Tests need no accoun
 - Keep API keys, provider secrets, proofs and XKOVA session material server-side. The browser gets only opaque cookies and safe projections. No `VITE_*` secrets.
 - Derive identity, roles and resources on the server from the verified session. Never trust browser-selected IDs, link identities by email, or reuse member sessions as staff authority.
 - Never auto-retry a mutation. Persist the idempotency key with the saved work, keep ambiguous outcomes unknown and fenced, and reconcile by reading before any new mutation.
-- Sign the access-registry attachment (`set_policy`) before minting. Mint is offered only after XKOVA reports that attachment `confirmed`; `tokenization_safe_nonce_blocked` is a visible blocked state, never a retry.
+- Before any deployment or action that builds a Safe operation, check the admin Safe for operations waiting for signatures. Finish every Safe operation you build by collecting its required signatures, or cancel it only where the published operation rules allow cancellation.
+- Sign the access-registry attachment (`set_policy`) before minting. Mint becomes available when the token read reports `access_registry_attachment.state` as `attached`. Show `tokenization_safe_nonce_blocked` as a blocked state and preserve the saved request for deliberate recovery.
 - Show confirmation only from authoritative XKOVA state. A redirect, signature or relay acknowledgment is not settlement.
 - Amounts are integer base units and decimal strings derived from verified precision.
 - Sandbox only: `xkv_test_` keys, the built-in sandbox API origin or origins listed in `XKOVA_ALLOWED_API_ORIGINS`. The production API origin is refused.

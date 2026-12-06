@@ -5,7 +5,11 @@ import {
   type ExceptionFilter,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { XKOVAApiError } from '@xkova/sdk';
+import {
+  XKOVAApiError,
+  hasErrorCode,
+  isWalletMonitoringNotReady,
+} from '@xkova/sdk';
 import { isXKOVAMemberSessionTerminalError } from '@xkova/sdk/member-bff';
 import { ZodError } from 'zod';
 import {
@@ -14,7 +18,6 @@ import {
   LOCAL_RETRY_AFTER_SECONDS,
   isClientAborted,
   isLocalCapacityFailure,
-  validRetryAfter,
   writeRequestFailure,
 } from '../persistence/request-failure.js';
 
@@ -52,24 +55,13 @@ export { trackClientAbort } from '../persistence/request-failure.js';
 
 /** Platform pass-through availability failure; its Retry-After is forwarded only when well formed. */
 export function isUpstreamUnavailable(error: unknown) {
-  return (
-    error instanceof XKOVAApiError &&
-    error.status === 503 &&
-    error.code === 'service_unavailable'
-  );
+  return hasErrorCode(error, 'service_unavailable') && error.status === 503;
 }
 
 export const WALLET_MONITORING_MESSAGE =
   'XKOVA is still preparing this wallet on the selected chain. Wait, refresh, then continue the same saved transfer.';
 /** XKOVA refused an action while the selected chain's wallet monitoring catches up (503 with Retry-After). */
-export function isWalletMonitoringNotReady(error: unknown) {
-  return (
-    error instanceof XKOVAApiError &&
-    error.status === 503 &&
-    error.code === 'wallet_monitoring_not_ready'
-  );
-}
-
+export { isWalletMonitoringNotReady } from '@xkova/sdk';
 /**
  * Projects bounded SDK machine codes for exact policy diagnostics, never raw upstream text/details.
  * A code is not proof of no effect or a terminal operation; callers must read the retained work.
@@ -91,25 +83,25 @@ export function holderErrorProjection(error: unknown) {
       sessionEnded: true as const,
     };
   if (isWalletMonitoringNotReady(error)) {
-    const retryAfter = validRetryAfter((error as XKOVAApiError).retryAfter);
+    const retryAfter = error.retryAfterSeconds;
     return {
       status: 503,
       body: {
         code: 'WALLET_MONITORING_NOT_READY',
         message: WALLET_MONITORING_MESSAGE,
       },
-      ...(retryAfter ? { retryAfter } : {}),
+      ...(retryAfter !== undefined ? { retryAfter: String(retryAfter) } : {}),
     };
   }
-  if (isUpstreamUnavailable(error)) {
-    const retryAfter = validRetryAfter((error as XKOVAApiError).retryAfter);
+  if (isUpstreamUnavailable(error) && error instanceof XKOVAApiError) {
+    const retryAfter = error.retryAfterSeconds;
     return {
       status: 503,
       body: {
         code: 'UPSTREAM_UNAVAILABLE',
         message: UPSTREAM_UNAVAILABLE_MESSAGE,
       },
-      ...(retryAfter ? { retryAfter } : {}),
+      ...(retryAfter !== undefined ? { retryAfter: String(retryAfter) } : {}),
     };
   }
   const status =

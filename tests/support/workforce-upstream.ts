@@ -25,7 +25,12 @@ const stable = (value: unknown): string =>
       : v,
   );
 type Safe = ReturnType<typeof safeData>;
-function safeData(safe: string, target: string, data: string, nonce: string) {
+export function safeData(
+  safe: string,
+  target: string,
+  data: string,
+  nonce: string,
+) {
   return {
     domain: { chainId: 43113, verifyingContract: safe },
     primaryType: 'SafeTx',
@@ -490,6 +495,15 @@ export async function workforceUpstream(
     expect(headers.has('X-Account-Holder-Id')).toBe(false);
     const payload = init?.body ? JSON.parse(String(init.body)) : {};
     const path = url.pathname.replace(/^\/v1/, '');
+    if (path === '/workforce-auth/status') {
+      return Response.json({
+        application_id: settings.provider.applicationId,
+        workspace_id: settings.provider.workspaceId,
+        name: 'Fixture Workforce Application',
+        workspace_mode: 'sandbox',
+        ready: true,
+      });
+    }
     if (path === '/workforce-auth/transactions') {
       const id = randomUUID(),
         nonce = random();
@@ -577,6 +591,37 @@ export async function workforceUpstream(
       return Response.json(material.session);
     }
     expect(headers.get('Origin')).toBe(settings.origin);
+    if (path.startsWith('/tokenization/safes/') && path.endsWith('/queue')) {
+      const safeAddress = path.split('/')[3]!;
+      expect(url.searchParams.get('chain_id')).toBe(chainId);
+      return Response.json({
+        safe_address: safeAddress,
+        chain_id: chainId,
+        on_chain_safe_nonce: 0,
+        consumed_safe_nonce_floor: 0,
+        next_safe_nonce: 0,
+        operations: [...tokenOperations.values()]
+          .filter(
+            (operation) =>
+              operation.status === 'pending_sign' &&
+              operation.typed.domain.verifyingContract.toLowerCase() ===
+                safeAddress.toLowerCase(),
+          )
+          .map((operation) => ({
+            operation_id: operation.id,
+            customer_token_id: tokenId,
+            kind: operation.kind,
+            status: operation.status,
+            safe_nonce: Number(operation.typed.message.nonce),
+            submitted: false,
+            stale: false,
+            blocking: true,
+          })),
+        transfers: [],
+        unreserved_safe_nonces: [],
+        truncated: false,
+      });
+    }
     const ledgerDirect = await ledger.direct(
       path,
       init?.method ?? 'GET',
@@ -717,6 +762,18 @@ export async function workforceUpstream(
         });
         return error(403, 'human_authorization_required', {
           authorization_token: locator,
+          operation: 'fixture.action',
+          proof_method: 'external_oidc',
+          review: {
+            version: 1,
+            operation: 'fixture.action',
+            method: init?.method ?? 'POST',
+            path,
+            workspace_type: 'sandbox',
+            request: payload,
+          },
+          review_digest: digest,
+          expires_at: new Date(Date.now() + 120000).toISOString(),
         });
       }
       grant.used = true;
@@ -970,6 +1027,11 @@ export async function workforceUpstream(
         access_registry_proxy_address: `0x${'4'.repeat(40)}`,
         access_control: 'allowlist',
         access_registry_wire_waiting_on: null,
+        admin_safe_address: safe,
+        access_registry_attachment: {
+          state: 'attached',
+          operation_id: registryAttachment.id,
+        },
         created_at: now(),
       });
     if (

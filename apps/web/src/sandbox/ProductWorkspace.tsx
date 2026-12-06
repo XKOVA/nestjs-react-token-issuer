@@ -14,7 +14,7 @@ export function operationTitle(kind: string) {
 
 function describeBlocker(blocker: NonNullable<RegistryWire['waitingOn']>) {
   return blocker.operationId
-    ? `${operationTitle(blocker.kind ?? 'operation')} operation ${blocker.operationId} (Safe nonce ${blocker.safeNonce}) still needs signatures or execution, or cancellation.`
+    ? `${operationTitle(blocker.kind ?? 'operation')} operation ${blocker.operationId} (Safe nonce ${blocker.safeNonce}) still needs signatures or execution.`
     : `Treasury transfer ${blocker.transferId} from vault ${blocker.vaultId ?? 'unknown'} (Safe nonce ${blocker.safeNonce}) still needs execution or cancellation.`;
 }
 
@@ -26,9 +26,10 @@ export function RegistryStatus({ registry }: { registry: RegistryWire }) {
     pending_build: 'Attachment Not Built Yet',
     waiting: 'Attachment Waiting',
     awaiting_signature: 'Attachment Needs Signatures',
-    executing: 'Attachment Executing',
+    executing: 'Attachment Pending',
     attached: 'Access Registry Attached',
     unattached: 'Access Registry Not Attached',
+    unverified: 'Attachment State Unverified',
   };
   return (
     <div
@@ -53,27 +54,67 @@ export function RegistryStatus({ registry }: { registry: RegistryWire }) {
 export function BuildBlockedPanel({
   blocked,
   onDismiss,
+  onReview,
+  onCancel,
+  busy,
 }: {
   blocked: BuildBlocked;
   onDismiss: () => void;
+  onReview: (id: string, tokenId: string) => void;
+  onCancel?: (id: string, tokenId: string) => void;
+  busy: boolean;
 }) {
   return (
     <div className="build-blocked" role="alert" data-tour-id="build-blocked">
-      <h3>Token Operation Blocked</h3>
-      <p>
-        XKOVA refused to build this operation because a lower nonce on the same
-        Control Safe cannot run yet. Nothing was reserved, and this page will
-        not retry it. Resolve the entries below, refresh existing state, then
-        prepare the operation again.
-      </p>
+      <h3>
+        {blocked.deployPreflight ? 'Deploy Blocked' : 'Token Operation Blocked'}
+      </h3>
+      {blocked.deployPreflight ? (
+        <p>
+          Resolve the selected Safe’s queue blockers in nonce order before
+          deploying.
+        </p>
+      ) : (
+        <p>
+          XKOVA refused to build this operation because a lower nonce on the
+          same Control Safe cannot run yet. Nothing was reserved, and this page
+          will not retry it. Resolve the entries below, refresh existing state,
+          then prepare the operation again.
+        </p>
+      )}
       <ul>
         {blocked.operations.map((op) => (
           <li key={op.operationId}>
+            {op.tokenName ?? op.tokenId}
+            {op.tokenId ? ' · ' : ''}
             {operationTitle(op.kind ?? 'operation')} operation {op.operationId}{' '}
-            at Safe nonce {op.safeNonce}: sign it in nonce order, or cancel it.
+            at Safe nonce {op.safeNonce}. Sign in nonce order.
             {op.kind === 'set_policy'
-              ? ' Sign this attachment when it can run; a cancelled attachment is not built again.'
+              ? ' Cancelling this attachment leaves the registry unattached.'
               : ''}
+            {op.tokenId && (
+              <button
+                className="quiet"
+                disabled={busy}
+                onClick={() => onReview(op.operationId, op.tokenId!)}
+              >
+                Review for Signing
+              </button>
+            )}
+            {onCancel &&
+              op.tokenId &&
+              (op.kind !== 'set_policy' ||
+                blocked.unreservedSafeNonces.some(
+                  (nonce) => nonce < op.safeNonce,
+                )) && (
+                <button
+                  className="quiet"
+                  disabled={busy}
+                  onClick={() => onCancel(op.operationId, op.tokenId!)}
+                >
+                  Review Cancellation
+                </button>
+              )}
           </li>
         ))}
         {blocked.transfers.map((t) => (
@@ -86,14 +127,14 @@ export function BuildBlockedPanel({
         {blocked.unreservedSafeNonces.length > 0 && (
           <li>
             Safe nonce {blocked.unreservedSafeNonces.join(', ')} is held by no
-            operation. Nothing above the lowest listed nonce can execute: cancel
-            each blocking operation above it before building again.
+            operation. Entries above the gap cannot execute. Ask the Safe
+            operator to reconcile the queue before building again.
           </li>
         )}
         {blocked.truncated && (
           <li>
-            XKOVA shortened this list. Review the Control Safe's pending entries
-            in the XKOVA Console.
+            Additional details may be available in the Control Safe’s queue in
+            the XKOVA Console.
           </li>
         )}
       </ul>
@@ -127,6 +168,7 @@ interface ProductWorkspaceProps {
   onExecute: (resourceId: string) => void;
   buildBlocked?: BuildBlocked | null;
   onDismissBlocked?: () => void;
+  onCancelBlocked?: (id: string, tokenId: string) => void;
 }
 /** Controlled resource workspace. It accepts safe projections and explicit actions, never SDK credentials. */
 export function ProductWorkspace(props: ProductWorkspaceProps) {
@@ -199,6 +241,9 @@ export function ProductWorkspace(props: ProductWorkspaceProps) {
         <BuildBlockedPanel
           blocked={buildBlocked}
           onDismiss={onDismissBlocked}
+          onReview={onReview}
+          onCancel={props.onCancelBlocked}
+          busy={busy}
         />
       )}
       {selectionId ? (

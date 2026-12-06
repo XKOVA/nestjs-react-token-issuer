@@ -4,7 +4,7 @@ The optional staff app webhook route accepts only bounded, uncompressed UTF-8 JS
 
 Apply the versioned webhook migration with the migration runner before enabling the route. Events deduplicate in the inbox, and every accepted delivery attempt gets its own encrypted record with a fresh request ID in the encryption binding. Both records commit before the 202 response. JSON property order can differ between genuine replays, so compare parsed event identity only after verifying each original body's HMAC.
 
-Use a dedicated sandbox endpoint and a separate read-only observer key, set in the optional `webhook` section of the workforce file. No value belongs in `VITE_*` or source control. Needs verification: the minimum SDK read permissions for your environment.
+Use a dedicated sandbox endpoint and a separate read-only observer key, set in the optional `webhook` section of the workforce file. Keep the key server-side. See [observer key grants](workforce-webhooks.md#configuration).
 
 Each record expires after seven days, independent of inbox cleanup. The observation cache uses the `webhook_observations` table. `npm run db:cleanup` removes expired records and observations and keeps the inbox retention policy. No scheduled job is included; add reviewed scheduled cleanup, retention and access rules before production. Failed events stay saved and are set aside after five attempts. Workers lock the resource around the SDK read and cache update; events never grant authority or apply financial changes.
 

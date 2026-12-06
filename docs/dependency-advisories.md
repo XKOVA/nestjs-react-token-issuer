@@ -2,7 +2,7 @@
 
 `npm audit` on the current lockfile (server SDK alpha.19, no browser SDK) reports 0 vulnerabilities.
 
-An earlier audit reported [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr), a `ws` memory exhaustion issue through unbounded automatic pong responses (affects 8.0.0 to 8.22.2), in `ws@8.21.0` reached through the pinned `viem@2.57.16`. The root `package.json` overrides `ws` to `8.23.0`, the first fixed release. `viem` keeps its pin, so the Safe typed-data hashing used for local digest checks is unchanged. The API never opens a WebSocket through `viem`. Remove the override once a `viem` release with a fixed `ws` is adopted.
+The root `package.json` overrides `ws` to `8.23.1`. This includes the fix for [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr), a memory exhaustion issue in releases through 8.22.2. The API uses `viem@2.58.10` for local Safe typed-data hashing and holder transfer validation. It opens no WebSocket transport.
 
 To check the current registry result without changing dependencies:
 

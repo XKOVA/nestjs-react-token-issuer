@@ -1,14 +1,21 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { ArgumentsHost } from '@nestjs/common';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { XKOVAApiError } from '@xkova/sdk';
+import type { components } from '@xkova/sdk/types';
+import { hashTypedData, zeroAddress, zeroHash } from 'viem';
 import {
   XKOVAMemberBffClient,
   type StoredXKOVAMemberSession,
 } from '@xkova/sdk/member-bff';
 import type { StoredXKOVAWorkforceSession } from '@xkova/sdk/workforce-bff';
 import type { Pool } from 'pg';
-import { workforceProduct } from '../../apps/api/src/sandbox/product.js';
+import {
+  decodeSafeData,
+  workforceProduct,
+} from '../../apps/api/src/sandbox/product.js';
 import {
   RegistryWireRequired,
   registryWire,
@@ -21,6 +28,7 @@ import {
   WorkforceRequestError,
   workforceRequest,
 } from '../../apps/web/src/sandbox/client.js';
+import { BuildBlockedPanel } from '../../apps/web/src/sandbox/ProductWorkspace.js';
 
 // Controlled source tests with synthetic doubles. No provider, chain, database or real actor.
 const REGISTRY = '0x2222222222222222222222222222222222222222';
@@ -32,6 +40,7 @@ const token = (extra: Record<string, unknown> = {}) => ({
   access_control: 'allowlist' as const,
   access_registry_proxy_address: REGISTRY,
   access_registry_wire_waiting_on: null,
+  admin_safe_address: REGISTRY,
   ...extra,
 });
 const wireOp = (status: string) => ({
@@ -89,61 +98,143 @@ const mintCommand = {
   amount: '1',
 };
 
+it('cancels only the reviewed unsigned blocker and retains its idempotency key', async () => {
+  const operation = {
+    ...wireOp('pending_sign'),
+    kind: 'mint',
+    chain,
+    typed_data: { domain: { verifyingContract: REGISTRY } },
+  };
+  const entry = {
+    operation_id: operation.id,
+    customer_token_id: TOKEN,
+    kind: 'mint',
+    status: 'pending_sign',
+    safe_nonce: 7,
+    stale: false,
+    submitted: false,
+    blocking: true,
+  };
+  const chainId = randomUUID();
+  const { product, bound } = issuer(token({ chain_id: chainId }), []);
+  const resolved = bound as Parameters<typeof product.execute>[0];
+  Reflect.set(resolved.session.material.session, 'roles', ['tokenize_admin']);
+  const queue = {
+    chain_id: chainId,
+    safe_address: REGISTRY,
+    operations: [{ ...entry, submitted: true }],
+    transfers: [],
+    truncated: false,
+    unreserved_safe_nonces: [],
+  };
+  const cancelOperation = vi.fn(async () => ({
+    ...operation,
+    status: 'cancelled',
+  }));
+  const safeQueue = vi.fn(async () => queue);
+  Object.assign(resolved.resources.tokenization, {
+    getOperation: async () => operation,
+    safeQueue,
+    cancelOperation,
+  });
+  const command = {
+    kind: 'cancel-operation',
+    tokenId: TOKEN,
+    operationId: operation.id,
+  } as const;
+  const beforeMutation = vi.fn();
+  await expect(
+    product.execute(resolved, command, 'saved-key', beforeMutation),
+  ).rejects.toThrow('Refresh the exact Safe queue');
+  expect(cancelOperation).not.toHaveBeenCalled();
+  expect(beforeMutation).not.toHaveBeenCalled();
+  queue.operations = [entry];
+  await expect(
+    product.execute(resolved, command, 'saved-key', beforeMutation),
+  ).resolves.toEqual({ resourceId: operation.id, state: 'cancelled' });
+  expect(cancelOperation).toHaveBeenCalledExactlyOnceWith(TOKEN, operation.id, {
+    idempotencyKey: 'saved-key',
+  });
+  expect(safeQueue).toHaveBeenCalledWith(REGISTRY, { chain_id: chainId });
+  expect(beforeMutation).toHaveBeenCalledOnce();
+});
+
+const attachment = (
+  state: components['schemas']['AccessRegistryAttachment']['state'],
+  operation_id: string | null = wireOp('pending_sign').id,
+) => ({ access_registry_attachment: { state, operation_id } });
+
 describe('access-registry attachment (set_policy) before mint', () => {
-  it('derives each attachment state from the token read and its operations', () => {
-    const base = token();
+  it('uses the token state and only the exact operation to describe pending signing', () => {
     expect(
       registryWire(
-        token({ access_control: null, access_registry_proxy_address: null }),
+        token({
+          access_control: null,
+          access_registry_proxy_address: null,
+          ...attachment('not_applicable', null),
+        }),
         [],
       ),
     ).toMatchObject({ state: 'not_configured', mintAvailable: true });
-    expect(registryWire(base, [])).toMatchObject({
+    expect(registryWire(token(), [wireOp('confirmed')])).toMatchObject({
+      state: 'unverified',
+      mintAvailable: false,
+    });
+    expect(
+      registryWire(token(attachment('awaiting_wire', null)), []),
+    ).toMatchObject({
       state: 'pending_build',
       mintAvailable: false,
     });
     expect(
-      registryWire(token({ access_registry_wire_waiting_on: blocker }), []),
+      registryWire(
+        token({
+          ...attachment('awaiting_wire', null),
+          access_registry_wire_waiting_on: blocker,
+        }),
+        [],
+      ),
     ).toMatchObject({
       state: 'waiting',
       mintAvailable: false,
       waitingOn: {
-        operationId: 'tkop_0000000000000000000003',
+        operationId: blocker.operation_id,
         kind: 'mint',
         safeNonce: 7,
-        transferId: null,
       },
     });
-    expect(registryWire(base, [wireOp('pending_sign')])).toMatchObject({
+    const pending = token(attachment('pending'));
+    expect(registryWire(pending, [wireOp('pending_sign')])).toMatchObject({
       state: 'awaiting_signature',
-      operationId: 'tkop_0000000000000000000009',
+      operationId: wireOp('pending_sign').id,
       mintAvailable: false,
     });
-    for (const status of ['submission_pending', 'relayed', 'future_state'])
-      expect(registryWire(base, [wireOp(status)]).state).toBe('executing');
-    for (const status of ['failed', 'reverted'])
-      expect(registryWire(base, [wireOp(status)])).toMatchObject({
+    expect(registryWire(pending, [wireOp('confirmed')])).toMatchObject({
+      state: 'executing',
+      mintAvailable: false,
+    });
+    expect(
+      registryWire(pending, [
+        { ...wireOp('pending_sign'), id: blocker.operation_id },
+      ]).state,
+    ).toBe('executing');
+    for (const state of ['failed', 'cancelled'] as const)
+      expect(
+        registryWire(token(attachment(state)), [wireOp('confirmed')]),
+      ).toMatchObject({
         state: 'unattached',
         mintAvailable: false,
       });
-    expect(registryWire(base, [wireOp('confirmed')])).toMatchObject({
+    expect(registryWire(token(attachment('attached')), [])).toMatchObject({
       state: 'attached',
       mintAvailable: true,
     });
-    // An attachment for another registry address is not this registry's attachment.
-    expect(
-      registryWire(base, [
-        {
-          ...wireOp('confirmed'),
-          access_registry_proxy_address:
-            '0x3333333333333333333333333333333333333333',
-        },
-      ]).state,
-    ).toBe('pending_build');
   });
 
   it('does not offer mint in the workspace while the set_policy follow-up is unsigned', async () => {
-    const { product, bound } = issuer(token(), [wireOp('pending_sign')]);
+    const { product, bound } = issuer(token(attachment('pending')), [
+      wireOp('pending_sign'),
+    ]);
     const snapshot = await product.snapshot(bound);
     expect(snapshot.kind).toBe('issuer');
     const projected = (snapshot as { tokens: Array<Record<string, unknown>> })
@@ -160,11 +251,17 @@ describe('access-registry attachment (set_policy) before mint', () => {
 
   it('never attempts a mint before the attachment is confirmed, then mints with the saved key', async () => {
     for (const [retrieved, operations] of [
-      [token(), [wireOp('pending_sign')]],
-      [token(), [wireOp('relayed')]],
-      [token(), []],
-      [token({ access_registry_wire_waiting_on: blocker }), []],
-      [token(), [wireOp('failed')]],
+      [token(attachment('pending')), [wireOp('pending_sign')]],
+      [token(attachment('pending')), [wireOp('relayed')]],
+      [token(), [wireOp('confirmed')]],
+      [
+        token({
+          ...attachment('awaiting_wire', null),
+          access_registry_wire_waiting_on: blocker,
+        }),
+        [],
+      ],
+      [token(attachment('failed')), [wireOp('failed')]],
     ] as const) {
       const { product, bound, mint } = issuer(retrieved, [...operations]);
       const beforeMutation = vi.fn();
@@ -174,7 +271,7 @@ describe('access-registry attachment (set_policy) before mint', () => {
       expect(beforeMutation).not.toHaveBeenCalled();
       expect(mint).not.toHaveBeenCalled();
     }
-    const { product, bound, mint } = issuer(token(), [wireOp('confirmed')]);
+    const { product, bound, mint } = issuer(token(attachment('attached')), []);
     const beforeMutation = vi.fn();
     await expect(
       product.execute(bound, mintCommand, 'saved-key', beforeMutation),
@@ -188,13 +285,108 @@ describe('access-registry attachment (set_policy) before mint', () => {
   });
 });
 
+it('uses the token admin Safe for signing review and rejects a missing or mismatched value', async () => {
+  const safe = '0x3333333333333333333333333333333333333333';
+  const message = {
+    to: REGISTRY,
+    value: '0',
+    data: '0x',
+    operation: '0',
+    safeTxGas: '0',
+    baseGas: '0',
+    gasPrice: '0',
+    gasToken: zeroAddress,
+    refundReceiver: zeroAddress,
+    nonce: '14',
+  };
+  const typedData = {
+    domain: { chainId: 43113, verifyingContract: safe },
+    primaryType: 'SafeTx',
+    types: {
+      SafeTx: Object.keys(message).map((name) => ({
+        name,
+        type: ['to', 'gasToken', 'refundReceiver'].includes(name)
+          ? 'address'
+          : name === 'data'
+            ? 'bytes'
+            : name === 'operation'
+              ? 'uint8'
+              : 'uint256',
+      })),
+    },
+    message,
+  };
+  const digest = hashTypedData(decodeSafeData(typedData));
+  const operation = {
+    ...wireOp('pending_sign'),
+    chain,
+    typed_data: typedData,
+    safe_tx_hash: digest,
+  };
+  const retrieved = token({ admin_safe_address: safe });
+  const { product, bound } = issuer(retrieved, []);
+  const resolved = bound as Parameters<typeof product.review>[0];
+  Reflect.set(resolved.session.material.session, 'staff_id', 'staff');
+  Object.assign(resolved.resources, {
+    wallets: {
+      list: async () => ({
+        data: [
+          {
+            state: 'active',
+            provider_resolution: 'resolved',
+            staff_id: 'staff',
+            address: '0x1111111111111111111111111111111111111111',
+          },
+        ],
+      }),
+    },
+  });
+  const read = vi.fn();
+  Object.assign(resolved.resources.tokenization, {
+    getOperation: async () => operation,
+    read,
+  });
+  const target = { tokenId: TOKEN, resourceId: operation.id };
+  Reflect.set(retrieved, 'admin_safe_address', null);
+  await expect(product.review(resolved, target)).rejects.toThrow(
+    'has not reported an admin Safe',
+  );
+  Reflect.set(retrieved, 'admin_safe_address', REGISTRY);
+  await expect(product.review(resolved, target)).rejects.toThrow(
+    'does not match the token admin Safe',
+  );
+  Reflect.set(retrieved, 'admin_safe_address', safe);
+  await expect(product.review(resolved, target)).resolves.toMatchObject({
+    resourceId: operation.id,
+    digest,
+    nonce: '14',
+  });
+  expect(read).not.toHaveBeenCalled();
+  operation.safe_tx_hash = zeroHash;
+  await expect(product.review(resolved, target)).rejects.toThrow(
+    'digest does not match',
+  );
+});
+
 const refusal = (details: Record<string, unknown>) =>
   new XKOVAApiError({
     code: 'tokenization_safe_nonce_blocked',
     status: 409,
     message: 'private upstream text',
     correlationId: 'corr-1',
-    details,
+    details: {
+      on_chain_safe_nonce: 4,
+      blocking_operation_ids: [],
+      blocking_operations: [],
+      blocking_transfer_ids: [],
+      blocking_transfers: [],
+      unreserved_safe_nonces: [],
+      blocking_truncated: false,
+      cancel_route:
+        'POST /v1/tokenization/tokens/{id}/operations/{opId}/cancel',
+      transfer_cancel_route: 'POST /v1/treasury/transfers/{id}/cancel',
+      ...details,
+    },
   });
 async function filter(error: unknown) {
   const result: {
@@ -233,6 +425,38 @@ async function filter(error: unknown) {
 }
 
 describe('tokenization_safe_nonce_blocked and tokenization_symbol_reserved', () => {
+  it('shows each blocker and a gap without offering to cancel the registry attachment', () => {
+    const blocked = safeNonceBlocked(
+      refusal({
+        blocking_operations: [{ ...blocker, kind: 'set_policy' }],
+        blocking_transfers: [
+          { transfer_id: 'trf_other', vault_id: 'vlt_other', safe_nonce: 8 },
+        ],
+        unreserved_safe_nonces: [6],
+      }),
+    )!;
+    const review = vi.fn();
+    const html = renderToStaticMarkup(
+      createElement(BuildBlockedPanel, {
+        blocked,
+        onReview: review,
+        onDismiss: vi.fn(),
+        busy: false,
+      }),
+    );
+    expect(html).toContain(blocker.customer_token_id);
+    expect(html).toContain(blocker.operation_id);
+    expect(html).toContain('Attach Access Registry');
+    expect(html).toContain('Sign in nonce order');
+    expect(html).toContain('trf_other');
+    expect(html).toContain('Safe nonce 6 is held by no');
+    expect(html).toContain(
+      'Cancelling this attachment leaves the registry unattached',
+    );
+    expect(html).not.toContain('sign it in nonce order, or cancel it');
+    expect(review).not.toHaveBeenCalled();
+  });
+
   it('maps the refusal to the blocked state naming the blocker and unreserved nonces', async () => {
     const error = refusal({
       on_chain_safe_nonce: 5,
@@ -248,7 +472,7 @@ describe('tokenization_safe_nonce_blocked and tokenization_symbol_reserved', () 
         {
           transfer_id: 'trf_0000000000000000000001',
           vault_id: 'vlt_0000000000000000000001',
-          safe_nonce: '6',
+          safe_nonce: 6,
         },
       ],
       unreserved_safe_nonces: [8],
@@ -283,7 +507,7 @@ describe('tokenization_safe_nonce_blocked and tokenization_symbol_reserved', () 
     expect(JSON.stringify(result.body)).not.toContain('private upstream');
     expect(JSON.stringify(result.body)).not.toContain('cancel_route');
     expect(result.headers['Retry-After']).toBeUndefined();
-    // Other errors are not the blocked state; malformed details still read as blocked, never generic.
+    // Only complete shared details can produce recovery controls.
     expect(safeNonceBlocked(new Error('x'))).toBeNull();
     expect(
       safeNonceBlocked(
@@ -301,12 +525,7 @@ describe('tokenization_safe_nonce_blocked and tokenization_symbol_reserved', () 
           blocking_operations: [{ operation_id: '<b>', safe_nonce: 1 }],
         }),
       ),
-    ).toEqual({
-      operations: [],
-      transfers: [],
-      unreservedSafeNonces: [],
-      truncated: true,
-    });
+    ).toBeNull();
   });
 
   it('carries the blocked details to the browser without retrying', async () => {

@@ -127,6 +127,7 @@ const registry = z
       'executing',
       'attached',
       'unattached',
+      'unverified',
     ]),
     operationId: id.nullable(),
     waitingOn: wireBlocker.nullable(),
@@ -157,6 +158,7 @@ export const buildBlockedSchema = z
           .object({
             operationId: id,
             tokenId: id.nullable(),
+            tokenName: z.string().max(120).optional(),
             kind: z.string().max(64).nullable(),
             safeNonce: nonce,
           })
@@ -172,6 +174,7 @@ export const buildBlockedSchema = z
       .max(50),
     unreservedSafeNonces: z.array(nonce).max(50),
     truncated: z.boolean(),
+    deployPreflight: z.literal(true).optional(),
   })
   .strict();
 export type BuildBlocked = z.infer<typeof buildBlockedSchema>;
@@ -272,27 +275,29 @@ export class WorkforceRequestError extends Error {
     readonly blocked?: BuildBlocked,
   ) {
     super(
-      code === 'TOKEN_BUILD_BLOCKED'
-        ? 'XKOVA refused this token operation because an earlier entry on the same Control Safe is unsigned or unexecuted. Nothing was reserved.'
-        : code === 'TOKEN_SYMBOL_RESERVED'
-          ? 'This symbol belongs to a registered asset on the selected network. Close the saved request from its receipt, then deploy with a different symbol.'
-          : code === 'TOKEN_REGISTRY_NOT_ATTACHED'
-            ? 'Sign and confirm the Attach Access Registry operation before minting. Nothing was sent.'
-            : code === 'RESOURCE_UNRESOLVED'
-              ? 'An existing unresolved request blocks another change to this resource. Ask its owner to reconcile it.'
-              : code === 'HUMAN_AUTHORIZATION_REQUIRED'
-                ? 'Fresh authorization is required for this exact request.'
-                : code === 'SESSION_ENDED'
-                  ? 'Your session ended. Sign in again.'
-                  : code === 'UPSTREAM_UNAVAILABLE'
-                    ? 'This information is temporarily unavailable. Wait before refreshing.'
-                    : code === 'WORKFORCE_BINDING_MISMATCH'
-                      ? 'This staff session does not match the configured application registration. Ask the administrator to check the application configuration.'
-                      : status === 401
-                        ? 'Sign in again before continuing.'
-                        : status === 403
-                          ? 'This staff session is not allowed to perform that action.'
-                          : 'The request could not be verified. Refresh the saved state before retrying.',
+      blocked?.deployPreflight
+        ? 'The selected Safe has unsigned operations on tokens visible to this staff session. Finish them before deploying.'
+        : code === 'TOKEN_BUILD_BLOCKED'
+          ? 'XKOVA refused this token operation because an earlier entry on the same Control Safe is unsigned or unexecuted. Nothing was reserved.'
+          : code === 'TOKEN_SYMBOL_RESERVED'
+            ? 'This symbol belongs to a registered asset on the selected network. Close the saved request from its receipt, then deploy with a different symbol.'
+            : code === 'TOKEN_REGISTRY_NOT_ATTACHED'
+              ? 'Sign and confirm the Attach Access Registry operation before minting. Nothing was sent.'
+              : code === 'RESOURCE_UNRESOLVED'
+                ? 'An existing unresolved request blocks another change to this resource. Ask its owner to reconcile it.'
+                : code === 'HUMAN_AUTHORIZATION_REQUIRED'
+                  ? 'Fresh authorization is required for this exact request.'
+                  : code === 'SESSION_ENDED'
+                    ? 'Your session ended. Sign in again.'
+                    : code === 'UPSTREAM_UNAVAILABLE'
+                      ? 'This information is temporarily unavailable. Wait before refreshing.'
+                      : code === 'WORKFORCE_BINDING_MISMATCH'
+                        ? 'This staff session does not match the configured application registration. Ask the administrator to check the application configuration.'
+                        : status === 401
+                          ? 'Sign in again before continuing.'
+                          : status === 403
+                            ? 'This staff session is not allowed to perform that action.'
+                            : 'The request could not be verified. Refresh the saved state before retrying.',
     );
   }
 }

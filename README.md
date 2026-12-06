@@ -90,7 +90,7 @@ Both apps check these registrations at startup or sign-in and refuse to run when
 
 The synthetic preview shows the full journey with fixture data. It needs no provider, XKOVA account or keys.
 
-Use Node 22.23.4, npm 10.9.9 and OpenSSL with `-addext`. Docker is needed only for database tests.
+Use Node 26.14.0, npm 11.21.3 and OpenSSL with `-addext`. Docker is needed only for database tests.
 
 ```sh
 npm ci --ignore-scripts
@@ -111,13 +111,13 @@ All addresses, balances, approvals and receipts are fixtures. The preview has no
 
 ## Token Build Order
 
-After a deploy with an access registry, XKOVA builds the registry attachment operation (`set_policy`, shown as **Attach Access Registry**). The Control Safe owners sign it through the same hosted signing flow as any other operation. The app offers mint only after XKOVA reports the attachment `confirmed`.
+After a deploy with an access registry, XKOVA builds the registry attachment operation (`set_policy`, shown as **Attach Access Registry**). The Control Safe owners sign it through the same hosted signing flow as any other operation. The app offers mint once the token read reports `access_registry_attachment.state` as `attached`.
 
 XKOVA refuses a token build while an unsigned operation or unexecuted treasury transfer holds an earlier nonce on the same Safe (`tokenization_safe_nonce_blocked`). The workspace then shows **Token Operation Blocked** with the named entries and does not retry. See [workforce integration](docs/workforce-integration.md#access-registry-attachment-before-mint).
 
 ## Tested Versions
 
-Node 22.23.4, npm 10.9.9 and the public server SDK `@xkova/sdk@0.1.0-alpha.19` (exact pin). There is no browser SDK dependency. Full versions are in [compatibility](docs/compatibility.md).
+Node 26.14.0, npm 11.21.3 and the public server SDK `@xkova/sdk@0.1.0-alpha.19` (exact pin). There is no browser SDK dependency. Full versions are in [compatibility](docs/compatibility.md).
 
 ## Commands
 

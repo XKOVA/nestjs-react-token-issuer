@@ -135,7 +135,7 @@ describe('starter request-failure mapping and bounded logging', () => {
     );
     expect(denied.status).toBe(409);
     expect(JSON.stringify(denied.lines)).not.toContain('xkv_test_');
-    const pending = workforce(new StaffWalletProvisioningPending('work-1'));
+    const pending = workforce(new StaffWalletProvisioningPending('work-1', 1));
     expect(pending.status).toBe(503);
     expect(pending.headers['Retry-After']).toBe('1');
     expect(pending.body).toMatchObject({
