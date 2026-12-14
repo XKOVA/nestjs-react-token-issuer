@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-preview.2 (December 13, 2026)
+
+### Release Highlights
+
+- Pin the server SDK to `0.1.0-alpha.24`. Alpha.24 adds an optional verified sign-in email to member enrollment. The starter does not send it, so enrollment is unchanged.
+- Give the staff application key the Staff Applications (`workforce_auth`), Tokens (`token`) and Treasury (`treasury`) scopes, and register the staff application with the `token` and `treasury` product scopes. XKOVA now refuses to register a staff application whose key lacks one of its product scopes, and a staff session receives only the product scopes that both the application and its key carry. The README, Console setup guide and workforce integration guide name each scope.
+
 ## 0.1.0-preview.1 (December 6, 2026)
 
 ### Release Highlights

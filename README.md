@@ -68,9 +68,9 @@ Both apps accept the provider IDs `auth0`, `cognito` and `oidc`. Use `oidc` for 
 
 Staff app:
 
-- A staff application in **Settings → Staff Applications** with the provider issuer, client ID as audience, JWKS URI, RS256, authorization endpoint, the exact origin and both callbacks. Its login policy must use a maximum authentication age of 300 seconds and no login ACR requirement.
+- A staff application in **Settings → Staff Applications** with the `token` and `treasury` product scopes, the provider issuer, client ID as audience, JWKS URI, RS256, authorization endpoint, the exact origin and both callbacks. Its login policy must use a maximum authentication age of 300 seconds and no login ACR requirement.
 - Each staff member's provider subject admitted to an active staff identity, with the minimum roles and explicit vault and token grants.
-- A sandbox API key (`xkv_test_`) and the application's workforce selector (`xkova_wf_`).
+- A sandbox API key (`xkv_test_`) with the `workforce_auth`, `token` and `treasury` scopes, and the application's workforce selector (`xkova_wf_`).
 
 Holder app:
 
