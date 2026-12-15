@@ -29,7 +29,8 @@ In **Settings → Staff Applications** in your XKOVA sandbox, an administrator r
 - The provider issuer, client ID as audience, JWKS URI, RS256 and authorization endpoint.
 - The exact origin and both callbacks.
 - A login policy with a maximum authentication age of 300 seconds and no login ACR requirement.
-- A dedicated sandbox API key with `workforce_auth` and the product permissions it needs, without wildcards.
+- The `token` and `treasury` product scopes. Staff read their assigned admin Safe through the treasury scope.
+- A dedicated sandbox API key with the `workforce_auth`, `token` and `treasury` scopes, without wildcards. XKOVA refuses a registration whose key lacks a product scope the application uses.
 
 The administrator then admits each provider subject to an active staff identity with narrowed roles and explicit vault and token IDs. The app cannot register or admit itself, infer authority from email or groups, or reuse a Console or member session. Registrations cannot be edited: to change one, create a replacement and revoke the old one.
 
